@@ -4,7 +4,7 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SDK_DIR="${ANDROID_HOME:-/opt/android-sdk}"
 BUILD_TOOLS="${SDK_DIR}/build-tools/35.0.0"
-PLATFORM_JAR="${SDK_DIR}/platforms/android-34/android.jar"
+PLATFORM_JAR="${SDK_DIR}/platforms/android-36/android.jar"
 
 AAPT2="${BUILD_TOOLS}/aapt2"
 D8="${BUILD_TOOLS}/d8"
@@ -12,10 +12,10 @@ ZIPALIGN="${BUILD_TOOLS}/zipalign"
 APKSIGNER="${BUILD_TOOLS}/apksigner"
 
 PACKAGE_NAME="com.voyagersquare.firechess"
-MIN_SDK="26"
-TARGET_SDK="33"
-VERSION_CODE="${VERSION_CODE:-4}"
-VERSION_NAME="${VERSION_NAME:-1.2.0}"
+MIN_SDK="24"
+TARGET_SDK="36"
+VERSION_CODE="${VERSION_CODE:-5}"
+VERSION_NAME="${VERSION_NAME:-1.3.0}"
 
 BUILD_DIR="${ROOT_DIR}/build/release-cli"
 GEN_DIR="${BUILD_DIR}/gen"

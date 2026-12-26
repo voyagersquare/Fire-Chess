@@ -769,6 +769,106 @@
     };
   }
 
+  // ---- Live Lichess TV (via native HTTPS bridge, offline fallback) ----
+  const lichessPending = {};
+  let lichessReqSeq = 1;
+
+  window.onLichessResponse = function (reqId, ok, body) {
+    const cb = lichessPending[reqId];
+    if (!cb) return;
+    delete lichessPending[reqId];
+    cb(!!ok, body || '');
+  };
+
+  function lichessGet(url) {
+    return new Promise((resolve) => {
+      if (window.StockfishNative && typeof window.StockfishNative.fetchLichess === 'function') {
+        const id = 'lc_' + (lichessReqSeq++);
+        const tmr = setTimeout(() => {
+          if (lichessPending[id]) { delete lichessPending[id]; resolve({ ok: false, body: '' }); }
+        }, 10000);
+        lichessPending[id] = (ok, body) => { clearTimeout(tmr); resolve({ ok, body }); };
+        try { window.StockfishNative.fetchLichess(id, url); }
+        catch (e) { clearTimeout(tmr); delete lichessPending[id]; resolve({ ok: false, body: '' }); }
+        return;
+      }
+      fetch(url).then(async r => resolve({ ok: r.ok, body: r.ok ? await r.text() : '' }))
+        .catch(() => resolve({ ok: false, body: '' }));
+    });
+  }
+
+  function escapeAttr(s) {
+    return String(s || '').replace(/['"<>&]/g, '');
+  }
+
+  window.renderLichessTV = async function () {
+    const list = document.getElementById('tr-list');
+    if (!list) return;
+    list.innerHTML = `<div class="row-between" style="padding:10px 0;border-bottom:1px solid var(--brd)">
+      <span class="small muted">Loading live Lichess TV channels…</span>
+      <button class="scrub-btn" onclick="renderLichessTV()">↻</button>
+    </div>`;
+
+    const res = await lichessGet('https://lichess.org/api/tv/channels');
+    if (!res.ok || !res.body) {
+      const fallback = (window.CHESS_DATA && window.CHESS_DATA.tournaments && window.CHESS_DATA.tournaments.tv) || [];
+      list.innerHTML = `<div class="row-between" style="padding:10px 0;border-bottom:1px solid var(--brd)">
+        <span class="small muted">Offline — showing featured games</span>
+        <button class="scrub-btn" onclick="renderLichessTV()">↻ Retry</button>
+      </div>` + fallback.map(it => `
+        <div class="ev-card">
+          <div class="ev-info"><strong>${it.name}</strong><small>${it.meta}</small></div>
+          <button class="btn-secondary" onclick="watchLiveGame('${it.id}')">WATCH</button>
+        </div>`).join('');
+      return;
+    }
+
+    let data = null;
+    try { data = JSON.parse(res.body); } catch (e) { data = null; }
+    if (!data) {
+      list.innerHTML = '<div class="small muted center-text" style="padding:16px">Could not parse Lichess TV feed.</div>';
+      return;
+    }
+
+    const order = ['top rated', 'best', 'bullet', 'blitz', 'rapid', 'classical', 'chess960', 'ultraBullet', 'atomic', 'antichess', 'crazyhouse', 'horde', 'kingOfTheHill', 'racingKings', 'threeCheck', 'computer'];
+    const entries = Object.keys(data)
+      .filter(k => data[k] && data[k].gameId)
+      .sort((a, b) => {
+        const ia = order.indexOf(a), ib = order.indexOf(b);
+        return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+      });
+
+    list.innerHTML = `<div class="row-between" style="padding:10px 0;border-bottom:1px solid var(--brd)">
+      <span class="small" style="font-weight:700"><span class="dot-red"></span>Lichess TV • ${entries.length} Live Channels</span>
+      <button class="scrub-btn" onclick="renderLichessTV()">↻ Refresh</button>
+    </div>` + entries.map(ch => {
+      const item = data[ch];
+      const u = item.user || {};
+      const title = u.title ? `${u.title} ` : '';
+      const name = escapeAttr(u.name || 'Master');
+      const rating = item.rating || 0;
+      const gid = escapeAttr(item.gameId);
+      const chLabel = ch.replace(/([A-Z])/g, ' $1').replace(/^./, c => c.toUpperCase());
+      return `<div class="ev-card">
+        <div class="ev-info" style="min-width:0">
+          <strong style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${chLabel}: ${title}${name}</strong>
+          <small>Rating ${rating} • Live on Lichess</small>
+        </div>
+        <button class="btn-primary sm" style="width:auto;padding:6px 12px" onclick="watchLichessGame('${gid}','${chLabel}: ${title}${name}')">WATCH</button>
+      </div>`;
+    }).join('');
+  };
+
+  window.watchLichessGame = async function (gameId, label) {
+    window._FC.showToast('Loading live PGN…');
+    const res = await lichessGet(`https://lichess.org/game/export/${gameId}?clocks=false&evals=false`);
+    if (!res.ok || !res.body || !res.body.includes('1.')) {
+      window._FC.showToast('Could not load live game PGN');
+      return;
+    }
+    window._FC.openGameReview(res.body, `Lichess TV • ${label}`);
+  };
+
   // ---- Init ----
   window.initM2Features = function () {
     syncM2SettingsUI();

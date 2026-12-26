@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const STORAGE_KEY = 'fire_chess_v2';
+  const STORAGE_KEY = 'fire_chess_v3';
   const FL = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
   const VAL = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
   const EVAL_VAL = { p: 100, n: 320, b: 330, r: 500, q: 900, k: 20000 };
@@ -30,10 +30,10 @@
   ];
 
   const DEFAULT_STATE = {
-    user: { name: 'GrandmasterAlex', initials: 'GA' },
-    ratings: { bul: 1720, bli: 1845, rap: 1850, puz: 1945 },
-    stats: { w: 6, l: 3, d: 1, streak: 3, solved: 14, rushBest: 38 },
-    eloHistory: [1655, 1682, 1710, 1732, 1712, 1750, 1785, 1770, 1808, 1824, 1812, 1850],
+    user: { name: 'Player', initials: 'PL' },
+    ratings: { bul: 0, bli: 0, rap: 0, puz: 0 },
+    stats: { w: 0, l: 0, d: 0, streak: 0, solved: 0, rushBest: 0 },
+    eloHistory: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
     prefs: {
       theme: 'green',
       pieceStyle: 'neo',
@@ -45,9 +45,9 @@
       botLvl: 2
     },
     failedPuzzles: [],
-    lessonIdx: 4,
+    lessonIdx: 0,
     savedGame: null,
-    recentGames: null
+    recentGames: []
   };
 
   function loadState() {
@@ -273,7 +273,10 @@
 
   // ---- Helper Charts (SVG) ----
   function renderDonutSVG(w, l, d) {
-    const total = Math.max(1, w + l + d);
+    if (w + l + d === 0) {
+      return `<svg viewBox="0 0 80 80" width="78" height="78"><circle cx="40" cy="40" r="30" fill="none" stroke="#263137" stroke-width="11"/></svg>`;
+    }
+    const total = w + l + d;
     const r = 30;
     const circ = 2 * Math.PI * r;
     const wLen = (w / total) * circ;
@@ -292,8 +295,10 @@
 
   function renderEloChartSVG(data) {
     const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-    const min = Math.floor((Math.min(...data) - 30) / 50) * 50;
-    const max = Math.ceil((Math.max(...data) + 30) / 50) * 50;
+    const dMin = Math.min(...data);
+    const dMax = Math.max(...data);
+    const min = dMax === 0 ? 0 : Math.max(0, Math.floor((dMin - 30) / 50) * 50);
+    const max = dMax === 0 ? 100 : Math.ceil((dMax + 30) / 50) * 50;
     const span = Math.max(50, max - min);
     const W = 320, H = 128, padL = 34, padR = 10, padT = 12, padB = 22;
     const innerW = W - padL - padR;
@@ -1023,7 +1028,7 @@
     const tcLabel = bSec <= 120 ? 'Bullet 1+0' : (bSec <= 300 ? 'Blitz 3+2' : 'Rapid 10+0');
     let delta = '0';
     if (outcome === 'win') { S.ratings[rk] += 8; S.stats.w++; S.stats.streak++; delta = '+8'; }
-    else if (outcome === 'loss') { S.ratings[rk] = Math.max(400, S.ratings[rk] - 8); S.stats.l++; S.stats.streak = 0; delta = '-8'; }
+    else if (outcome === 'loss') { S.ratings[rk] = Math.max(0, S.ratings[rk] - 8); S.stats.l++; S.stats.streak = 0; delta = '-8'; }
     else { S.stats.d++; }
     S.eloHistory[11] = S.ratings.rap;
     S.recentGames.unshift({
@@ -1497,7 +1502,7 @@
     const lc = new Chess();
     window.CHESS_DATA.lesson.moves.slice(0, 6).forEach(s => lc.move(s));
     window.renderMiniBoard(lc.fen(), document.getElementById('lesson-mini-board'), {});
-    const pct = Math.min(100, Math.round(((S.lessonIdx || 4) / window.CHESS_DATA.lesson.moves.length) * 100));
+    const pct = Math.min(100, Math.round(((S.lessonIdx || 0) / window.CHESS_DATA.lesson.moves.length) * 100));
     document.getElementById('lesson-pct').textContent = `${pct}% Complete`;
     document.getElementById('lesson-prog').style.width = `${pct}%`;
   }
@@ -1564,6 +1569,7 @@
     const fgCtrl = document.getElementById('fg-controls');
     if (fgCtrl) fgCtrl.style.display = tab === 'famous' ? 'flex' : 'none';
     if (tab === 'famous' && window.renderFamousGames) { window.renderFamousGames(); return; }
+    if (tab === 'tv' && window.renderLichessTV) { window.renderLichessTV(); return; }
     renderTournaments();
   };
   window.joinTournament = function (sec, inc) {
@@ -1580,7 +1586,7 @@
     trTick++;
     const cd = document.getElementById('home-arena-cd');
     if (cd) cd.textContent = `Countdown ${fmtClk(Math.max(0, 252 - (trTick % 252)))}`;
-    if (currentTab === 'tournaments') renderTournaments();
+    if (currentTab === 'tournaments' && (trTab === 'arena' || trTab === 'swiss')) renderTournaments();
   }, 1000);
 
   // ---- PROFILE ----
@@ -1592,7 +1598,9 @@
     document.getElementById('prof-rap').textContent = S.ratings.rap;
     document.getElementById('prof-puz').textContent = S.ratings.puz;
     document.getElementById('prof-elo-chart').innerHTML = renderEloChartSVG(S.eloHistory);
-    document.getElementById('prof-games').innerHTML = S.recentGames.map((g, i) => `
+    document.getElementById('prof-games').innerHTML = !S.recentGames.length
+      ? '<div class="small muted center-text" style="padding:12px">No games played yet.</div>'
+      : S.recentGames.map((g, i) => `
       <div class="rg-row" onclick="reviewRecent(${i})">
         <div class="row-between" style="gap:10px">
           <span class="res-badge ${g.result}">${g.result}</span>

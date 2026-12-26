@@ -320,33 +320,5 @@ window.CHESS_DATA = {
     ]
   },
 
-  defaultRecentGames: [
-    {
-      id: 'rg1',
-      result: 'win',
-      opp: 'Player22',
-      delta: '+8',
-      tc: 'Blitz 3+2',
-      when: '24m ago',
-      pgn: '1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Ba4 Nf6 5. O-O Be7 6. d4 exd4 7. e5 Ne4 8. Re1 Nc5 9. Bxc6 dxc6 10. Nxd4 O-O'
-    },
-    {
-      id: 'rg2',
-      result: 'loss',
-      opp: 'Bot Marcus',
-      delta: '-6',
-      tc: 'Rapid 10+0',
-      when: '2h ago',
-      pgn: '1. d4 d5 2. c4 e6 3. Nc3 Nf6 4. Bg5 Be7 5. e3 O-O 6. Nf3 Nbd7 7. Rc1 c6 8. Bd3 dxc4 9. Bxc4 Nd5'
-    },
-    {
-      id: 'rg3',
-      result: 'draw',
-      opp: 'PlayerZ',
-      delta: '0',
-      tc: 'Bullet 1+0',
-      when: '1d ago',
-      pgn: '1. e4 c5 2. Nf3 d6 3. d4 cxd4 4. Nxd4 Nf6 5. Nc3 a6 6. Be3 e6 7. f3 b5 8. Qd2 Bb7'
-    }
-  ]
+  defaultRecentGames: []
 };

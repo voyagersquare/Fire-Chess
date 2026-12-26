@@ -4,14 +4,14 @@ plugins {
 
 android {
     namespace 'com.voyagersquare.firechess'
-    compileSdk 34
+    compileSdk 36
 
     defaultConfig {
         applicationId "com.voyagersquare.firechess"
-        minSdk 26
-        targetSdk 33
-        versionCode 1
-        versionName "1.0.0"
+        minSdk 24
+        targetSdk 36
+        versionCode 5
+        versionName "1.3.0"
     }
 
     buildTypes {
