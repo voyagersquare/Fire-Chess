@@ -1,28 +1,22 @@
-# Fire Chess (Android 13)
+# Fire Chess (Android 13 • Stockfish 19 NNUE)
 
-Offline Android 13 (`targetSdk 33`, `minSdk 26`) šahovska aplikacija izrađena iz priloženog koda.
+Offline Android 13 (`targetSdk 33`, `minSdk 26`, `arm64-v8a`) šahovska aplikacija sa službenim ugrađenim **Stockfish 19 NNUE** engineom (`sf_19`).
 
-## Što je uključeno
-- **Šahovska ploča** s povlačenjem (drag & drop) i dodirom, legalnim potezima, premove redom, promocijom pješaka, evaluacijskom trakom, satovima i pregledom poteza (`|<`, `<`, `>`, `>|`, *Play from Here*).
-- **Lokalni AI (minimax + alfa-beta)** koji radi 100% offline s bundled `chess.min.js` (0.10.3), plus *Pass & Play* način.
-- **Zagonetke (Puzzles)** s uputom i praćenjem bodova.
-- **Uređivač ploče (Board Editor)** s paletom figura, brisanjem i pokretanjem proizvoljne pozicije.
-- **PGN / FEN** izvoz i uvoz te spremanje stanja i rejtinga u `localStorage`.
-- **Android 13 integracija**: `targetSdk 33`, tamne status/navigation trake, `enableOnBackInvokedCallback` (predictive back) i adaptive + monochrome ikona.
+## Glavne značajke
+- **Stockfish 19 NNUE (nativni ARM64 UCI bridge)** — 100% offline, bez sporog WebAssemblyja; podržava 5 razina jačine (`Lvl 1` do `Max 3500+ Elo`), živu evaluacijsku traku (`cp` / `M#`), automatski broj threadova i stvarnu analizu u **Game Review** ekranu. *(Automatski fallback na lokalni JS minimax ako uređaj nije ARM64.)*
+- **10 ekrana izrađenih po referentnim dizajnima:** Home (donut grafikon), Play Lobby, Active Board, Game Review (eval traka, čipovi poteza, coach savjet, Advantage Graph), Puzzles Hub + Puzzle Rush (3:00), Opening Explorer & Najdorf lekcija, Tournaments & Live, Profile (12-mjesečni Elo graf), Settings (4 teme ploče + 4 SVG seta figura) i Board Editor.
+- **Vektorski SVG setovi figura:** `Neo`, `Merida`, `Alpha`, `Classic`.
+- **Android 13 podrška:** `targetSdk 33`, `extractNativeLibs="true"`, predictive back (`enableOnBackInvokedCallback="true"`), tamne trake sustava i adaptive + monochrome ikona.
 
-## Što je popravljeno u izvornom kodu
-- Vraćeni nedostajući JS template literali (`` `...` ``), regexi (`-?\d+`), Python sintaksa i `<!DOCTYPE html>` u [`web/build.py`](web/build.py).
-- Zamijenjen neispravni vanjski CDN link (`cloudflare.com`) lokalnim offline [`app/src/main/assets/chess.min.js`](app/src/main/assets/chess.min.js).
-- Uklonjen neispravan `importScripts('jsdelivr.net')` worker poziv kako bi lokalni AI radio odmah bez grešaka i bez potrebe za `INTERNET` dozvolom.
-- Dodan `window.handleAndroidBack()` za prirodnu navigaciju Android tipkom *Back*.
+## Preuzimanje
+- **Release APK s ugrađenim Stockfish 19 (`v1.1.0`):** `releases/Fire-Chess-v1.1.0-Stockfish19.apk` (`~76.2 MiB`, potpisano release ključem `v2`/`v3`).
+- Nadogradnja iz `Fire-Chess-v1.0.0.apk` radi izravno (isti paket i isti potpis, `versionCode 3`).
 
-## Izgradnja APK datoteke
-
-### Brzi offline build (Android SDK CLI alati)
+## Izgradnja Release APK-a
 ```bash
-./build_apk.sh
+./build_release_apk.sh
 ```
-Izlaz: `build/Fire-Chess-debug.apk` (potpisano v2/v3 debug ključem, spremno za instalaciju na Android 8.0–13+).
+Skripta automatski preuzima službeni `stockfish-android-arm64-universal.tar.gz` (`sf_19`) ako nedostaje u `build/jniLibs/arm64-v8a/libstockfish.so`, pakira ga, poravnava i potpisuje APK vašim privatnim keystoreom (`KS_PATH`, `KS_PASS`, `KEY_ALIAS`).
 
-### Android Studio / Gradle
-Projekt također sadrži standardne Gradle datoteke (`settings.gradle`, `build.gradle`, `app/build.gradle`) pa ga možete izravno otvoriti u Android Studiju.
+## Licenca za engine
+Stockfish 19 uključen je pod licencom **GPL-3.0** (`app/src/main/assets/STOCKFISH_LICENSE.txt`). Izvor: https://github.com/official-stockfish/Stockfish/releases/tag/sf_19

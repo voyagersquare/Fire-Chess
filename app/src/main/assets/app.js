@@ -6,7 +6,14 @@
   const FL = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
   const VAL = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
   const EVAL_VAL = { p: 100, n: 320, b: 330, r: 500, q: 900, k: 20000 };
-  const BOT_ELOS = { 1: 800, 2: 1200, 3: 1500, 4: 1800, 5: 2050 };
+  const BOT_ELOS = { 1: 1100, 2: 1500, 3: 1900, 4: 2400, 5: 3500 };
+  const SF_LEVELS = {
+    1: { skill: 0, depth: 2, movetime: 120 },
+    2: { skill: 5, depth: 5, movetime: 250 },
+    3: { skill: 10, depth: 8, movetime: 450 },
+    4: { skill: 15, depth: 11, movetime: 750 },
+    5: { skill: 20, depth: 14, movetime: 1200 }
+  };
   const THEMES = {
     green: ['#eaecd0', '#769656'],
     wood: ['#f0d9b5', '#b58863'],
@@ -112,6 +119,10 @@
   const NAV_TABS = ['home', 'play', 'puzzles', 'learn', 'profile'];
 
   function goTab(tab) {
+    if (tab !== 'review' && currentTab === 'review') {
+      rvGen++;
+      sfCancelSearch();
+    }
     if (tab !== 'settings') prevTabBeforeSettings = currentTab;
     currentTab = tab;
     document.querySelectorAll('.scr').forEach(s => s.classList.remove('act'));
@@ -207,12 +218,19 @@
     renderBoard();
   };
 
+  function engineName() {
+    return sfReady ? 'Stockfish 19' : 'Local AI';
+  }
+  function engineEloLabel(lvl) {
+    return lvl === 5 && sfReady ? '3500+ Elo (Max)' : `${BOT_ELOS[lvl]} Elo`;
+  }
+
   window.onStrengthSlide = function (val) {
     const lvl = parseInt(val, 10) || 2;
     S.prefs.botLvl = lvl;
     bLvl = lvl;
     saveState();
-    document.getElementById('opt-lvl-lbl').textContent = `Local AI Level ${lvl} (${BOT_ELOS[lvl]} Elo)`;
+    document.getElementById('opt-lvl-lbl').textContent = `${engineName()} Level ${lvl} (${engineEloLabel(lvl)})`;
     syncBotLabel();
   };
 
@@ -236,7 +254,9 @@
     document.getElementById('opt-ev').checked = !!S.prefs.ev;
     document.getElementById('opt-dt').checked = !!S.prefs.dt;
     document.getElementById('opt-lvl').value = S.prefs.botLvl;
-    document.getElementById('opt-lvl-lbl').textContent = `Local AI Level ${S.prefs.botLvl} (${BOT_ELOS[S.prefs.botLvl]} Elo)`;
+    document.getElementById('opt-lvl-lbl').textContent = `${engineName()} Level ${S.prefs.botLvl} (${engineEloLabel(S.prefs.botLvl)})`;
+    const engInfo = document.getElementById('opt-engine-info');
+    if (engInfo) engInfo.textContent = sfReady ? 'Active Engine: Stockfish 19 NNUE • Native ARM64 (GPL-3.0)' : 'Active Engine: Local AI Minimax (Stockfish 19 active on Android ARM64)';
   }
 
   window.resetAllData = function () {
@@ -522,6 +542,8 @@
   }
 
   function launchGame(customFen) {
+    sfCancelSearch();
+    rvGen++;
     const variantEl = document.getElementById('lobby-variant');
     const use960 = !customFen && variantEl && variantEl.value === 'chess960';
     G = new Chess();
@@ -542,7 +564,7 @@
       curOppName = 'Player 2';
       curOppElo = S.ratings.rap;
     } else {
-      curOppName = `Local AI (Lvl ${bLvl})`;
+      curOppName = `${engineName()} (Lvl ${bLvl})`;
       curOppElo = BOT_ELOS[bLvl];
     }
 
@@ -788,18 +810,151 @@
     return false;
   }
 
+  // ---- STOCKFISH 19 NATIVE UCI BRIDGE ----
+  let sfReady = false;
+  let sfStarted = false;
+  let sfCallback = null;
+  let sfEvalCb = null;
+  let sfSearchTimer = null;
+  let sfCurrentTurn = 'w';
+  let sfLastScore = null;
+  let sfLastMate = null;
+  let rvGen = 0;
+
+  function sfSend(cmd) {
+    if (window.StockfishNative && typeof window.StockfishNative.send === 'function') {
+      try { window.StockfishNative.send(cmd); } catch (e) {}
+    }
+  }
+
+  function sfInit() {
+    if (sfStarted) return;
+    if (!window.StockfishNative || typeof window.StockfishNative.isAvailable !== 'function') return;
+    try {
+      if (!window.StockfishNative.isAvailable()) return;
+      sfStarted = !!window.StockfishNative.start();
+      if (sfStarted) {
+        sfSend('uci');
+      }
+    } catch (e) {
+      sfStarted = false;
+    }
+  }
+
+  function sfCancelSearch() {
+    if (sfSearchTimer) { clearTimeout(sfSearchTimer); sfSearchTimer = null; }
+    sfCallback = null;
+    sfEvalCb = null;
+    if (sfReady) sfSend('stop');
+  }
+
+  window.onStockfishLine = function (line) {
+    if (typeof line !== 'string') return;
+    if (line === 'uciok') {
+      sfReady = true;
+      const threads = (window.StockfishNative && window.StockfishNative.getRecommendedThreads)
+        ? window.StockfishNative.getRecommendedThreads()
+        : 2;
+      sfSend(`setoption name Hash value 32`);
+      sfSend(`setoption name Threads value ${threads}`);
+      sfSend('isready');
+      syncBotLabel();
+      if (currentTab === 'board') {
+        if (mode === 'bot') {
+          curOppName = `Stockfish 19 (Lvl ${bLvl})`;
+          curOppElo = BOT_ELOS[bLvl];
+        }
+        syncPlayerStrips();
+      }
+      if (currentTab === 'settings') renderSettings();
+      return;
+    }
+    if (line.startsWith('info ')) {
+      const cpMatch = line.match(/score cp (-?\d+)/);
+      const mateMatch = line.match(/score mate (-?\d+)/);
+      if (mateMatch) {
+        let m = parseInt(mateMatch[1], 10);
+        if (m === 0) {
+          sfLastMate = 0;
+          sfLastScore = sfCurrentTurn === 'w' ? -15 : 15;
+          if (sfEvalCb) sfEvalCb(sfLastScore, 'M0');
+        } else {
+          if (sfCurrentTurn === 'b') m = -m;
+          sfLastMate = m;
+          sfLastScore = m > 0 ? 15 : -15;
+          if (sfEvalCb) sfEvalCb(sfLastScore, `M${Math.abs(m)}`);
+        }
+      } else if (cpMatch) {
+        let cp = parseInt(cpMatch[1], 10);
+        if (sfCurrentTurn === 'b') cp = -cp;
+        sfLastMate = null;
+        sfLastScore = cp / 100;
+        if (sfEvalCb) sfEvalCb(sfLastScore, null);
+      }
+      return;
+    }
+    if (line.startsWith('bestmove ')) {
+      const parts = line.split(' ');
+      const uci = parts[1];
+      if (sfSearchTimer) { clearTimeout(sfSearchTimer); sfSearchTimer = null; }
+      const cb = sfCallback;
+      const sc = sfLastScore;
+      const mt = sfLastMate;
+      sfCallback = null;
+      sfEvalCb = null;
+      if (cb) cb(uci, sc, mt);
+    }
+  };
+
+  function applyBotResult(ex) {
+    if (!ex || over) return;
+    vPly = null; lmv = ex;
+    if (ex.color === 'w') wT += iSec; else bT += iSec;
+    playTone(ex.captured ? 195 : 370, 'sine', 0.065);
+    renderBoard(); updClocks(); saveGame();
+    if (!checkGameEnd() && pmQ.length) setTimeout(runPremove, 70);
+  }
+
   function botMove() {
     if (over) return;
+    if (sfReady) {
+      sfCancelSearch();
+      const cfg = SF_LEVELS[bLvl] || SF_LEVELS[2];
+      const fenAtStart = G.fen();
+      sfCurrentTurn = G.turn();
+      sfLastScore = null;
+      sfLastMate = null;
+      sfEvalCb = (pawns, txt) => setEvalUI(pawns, txt);
+      sfCallback = (uci) => {
+        if (over || G.fen() !== fenAtStart) return;
+        let ex = null;
+        if (uci && uci !== '(none)' && uci.length >= 4) {
+          ex = G.move({
+            from: uci.slice(0, 2),
+            to: uci.slice(2, 4),
+            promotion: uci.length >= 5 ? uci[4] : 'q'
+          });
+        }
+        if (!ex) {
+          const fb = chooseAIMove(G, bLvl);
+          if (fb) ex = G.move(fb);
+        }
+        applyBotResult(ex);
+      };
+      sfSearchTimer = setTimeout(() => {
+        if (sfCallback && !over && G.fen() === fenAtStart) {
+          sfSend('stop');
+        }
+      }, cfg.movetime + 2500);
+
+      sfSend(`setoption name Skill Level value ${cfg.skill}`);
+      sfSend(`position fen ${fenAtStart}`);
+      sfSend(`go depth ${cfg.depth} movetime ${cfg.movetime}`);
+      return;
+    }
     const mv = chooseAIMove(G, bLvl);
     if (!mv) return;
-    const ex = G.move(mv);
-    if (ex) {
-      vPly = null; lmv = ex;
-      if (ex.color === 'w') wT += iSec; else bT += iSec;
-      playTone(ex.captured ? 195 : 370, 'sine', 0.065);
-      renderBoard(); updClocks(); saveGame();
-      if (!checkGameEnd() && pmQ.length) setTimeout(runPremove, 70);
-    }
+    applyBotResult(G.move(mv));
   }
 
   function checkGameEnd() {
@@ -970,6 +1125,57 @@
     rvIdx = Math.max(0, rvMoves.length - 1);
     goTab('review');
     renderReviewSnapshot();
+
+    if (sfReady && rvMoves.length > 0) {
+      sfCancelSearch();
+      const myGen = ++rvGen;
+      const runNext = (posIdx) => {
+        if (myGen !== rvGen || currentTab !== 'review' || posIdx >= rvMoves.length) {
+          if (myGen === rvGen && currentTab === 'review') {
+            recomputeReviewStats();
+            renderReviewSnapshot();
+          }
+          return;
+        }
+        const m = rvMoves[posIdx];
+        const tmpFen = m.fen;
+        const turnParts = tmpFen.split(' ');
+        sfCurrentTurn = turnParts[1] || 'w';
+        sfLastScore = null;
+        sfLastMate = null;
+        sfCallback = (_uci, sc) => {
+          if (myGen !== rvGen || currentTab !== 'review') return;
+          if (sc !== null && !Number.isNaN(sc)) {
+            m.ev = sc;
+          }
+          recomputeReviewStats();
+          if (posIdx === rvMoves.length - 1 || posIdx % 3 === 0) {
+            renderReviewSnapshot();
+          }
+          runNext(posIdx + 1);
+        };
+        document.getElementById('rv-acc').textContent = `SF19 analyzing move ${posIdx + 1}/${rvMoves.length}…`;
+        sfSend('setoption name Skill Level value 20');
+        sfSend(`position fen ${tmpFen}`);
+        sfSend('go depth 7 movetime 140');
+      };
+      runNext(0);
+    }
+  }
+  function recomputeReviewStats() {
+    let prevEv = 0;
+    let wLoss = 0, bLoss = 0, wCnt = 0, bCnt = 0;
+    rvMoves.forEach(m => {
+      const gain = m.color === 'w' ? (m.ev - prevEv) : (prevEv - m.ev);
+      const tag = classifyDelta(gain);
+      m.cls = tag.cls; m.lbl = tag.lbl; m.bang = tag.bang;
+      if (m.color === 'w') { wCnt++; wLoss += Math.max(0, -gain); }
+      else { bCnt++; bLoss += Math.max(0, -gain); }
+      prevEv = m.ev;
+    });
+    const wAcc = Math.max(45, Math.min(99.2, 97 - (wLoss / Math.max(1, wCnt)) * 11)).toFixed(1);
+    const bAcc = Math.max(45, Math.min(99.2, 97 - (bLoss / Math.max(1, bCnt)) * 11)).toFixed(1);
+    document.getElementById('rv-acc').textContent = `Accuracy: White ${wAcc}% vs Black ${bAcc}%${sfReady ? ' • SF19' : ''}`;
   }
   window.openGameReview = openGameReview;
 
@@ -1559,4 +1765,5 @@
   renderHome();
   renderPuzzlesHub();
   renderExplorer();
+  sfInit();
 })();
