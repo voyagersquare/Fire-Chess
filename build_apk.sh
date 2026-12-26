@@ -24,8 +24,14 @@ DEX_DIR="${BUILD_DIR}/dex"
 OUT_APK="${ROOT_DIR}/build/Fire-Chess-debug.apk"
 DEBUG_KS="${HOME}/.android/debug.keystore"
 
-echo "[1/7] Building chess web app asset..."
-python3 "${ROOT_DIR}/web/build.py"
+echo "[1/7] Checking bundled web app assets..."
+for f in index.html styles.css chess.min.js pieces.js data.js app.js; do
+    if [ ! -f "${ROOT_DIR}/app/src/main/assets/${f}" ]; then
+        echo "ERROR: Missing asset app/src/main/assets/${f}" >&2
+        exit 1
+    fi
+done
+echo "All web app assets present."
 
 echo "[2/7] Preparing build directories..."
 rm -rf "${BUILD_DIR}"
