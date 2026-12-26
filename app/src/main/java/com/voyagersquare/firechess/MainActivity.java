@@ -5,14 +5,20 @@ import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Color;
+import android.graphics.Typeface;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.speech.tts.TextToSpeech;
+import android.util.TypedValue;
+import android.view.Gravity;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.Window;
 import android.view.WindowInsets;
+import android.webkit.CookieManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
@@ -20,6 +26,8 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.TextView;
 import android.window.OnBackInvokedCallback;
 import android.window.OnBackInvokedDispatcher;
 
@@ -27,8 +35,6 @@ import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
-import java.net.HttpURLConnection;
-import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.HashSet;
@@ -45,8 +51,15 @@ public class MainActivity extends Activity {
             "STOCKFISH_LICENSE.txt"
     ));
 
+    private FrameLayout rootLayout;
     private WebView webView;
+    private LinearLayout portalContainer;
+    private WebView portalWebView;
+    private TextView portalTitleView;
+
     private StockfishEngine stockfish;
+    private OnlineStreamClient onlineClient;
+    private FicsClient ficsClient;
     private OnBackInvokedCallback backCallback;
     private TextToSpeech tts;
     private volatile boolean ttsReady = false;
@@ -55,6 +68,111 @@ public class MainActivity extends Activity {
     private synchronized void ensureTts() {
         if (tts != null) return;
         tts = new TextToSpeech(this, status -> ttsReady = (status == TextToSpeech.SUCCESS));
+    }
+
+    private void evalJs(String js) {
+        runOnUiThread(() -> {
+            if (webView != null) {
+                webView.evaluateJavascript(js, null);
+            }
+        });
+    }
+
+    private int dp(int v) {
+        return Math.round(TypedValue.applyDimension(
+                TypedValue.COMPLEX_UNIT_DIP, v, getResources().getDisplayMetrics()
+        ));
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private void openServerPortal(String url, String title) {
+        if (url == null || (!url.startsWith("https://") && !url.startsWith("http://"))) return;
+        runOnUiThread(() -> {
+            if (portalContainer == null) {
+                portalContainer = new LinearLayout(this);
+                portalContainer.setOrientation(LinearLayout.VERTICAL);
+                portalContainer.setBackgroundColor(Color.parseColor("#11171a"));
+
+                LinearLayout bar = new LinearLayout(this);
+                bar.setOrientation(LinearLayout.HORIZONTAL);
+                bar.setBackgroundColor(Color.parseColor("#1a2226"));
+                bar.setGravity(Gravity.CENTER_VERTICAL);
+                bar.setPadding(dp(8), dp(6), dp(8), dp(6));
+
+                TextView backBtn = new TextView(this);
+                backBtn.setText("← Fire Chess");
+                backBtn.setTextColor(Color.parseColor("#36c469"));
+                backBtn.setTextSize(14);
+                backBtn.setTypeface(null, Typeface.BOLD);
+                backBtn.setPadding(dp(8), dp(6), dp(12), dp(6));
+                backBtn.setOnClickListener(v -> closeServerPortal());
+
+                portalTitleView = new TextView(this);
+                portalTitleView.setTextColor(Color.parseColor("#eef2f4"));
+                portalTitleView.setTextSize(14);
+                portalTitleView.setTypeface(null, Typeface.BOLD);
+                portalTitleView.setSingleLine(true);
+                LinearLayout.LayoutParams titleLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+                portalTitleView.setLayoutParams(titleLp);
+
+                TextView reloadBtn = new TextView(this);
+                reloadBtn.setText("↻");
+                reloadBtn.setTextColor(Color.parseColor("#eef2f4"));
+                reloadBtn.setTextSize(18);
+                reloadBtn.setPadding(dp(12), dp(4), dp(8), dp(4));
+                reloadBtn.setOnClickListener(v -> {
+                    if (portalWebView != null) portalWebView.reload();
+                });
+
+                bar.addView(backBtn);
+                bar.addView(portalTitleView);
+                bar.addView(reloadBtn);
+
+                portalWebView = new WebView(this);
+                portalWebView.setBackgroundColor(Color.parseColor("#11171a"));
+                WebSettings ps = portalWebView.getSettings();
+                ps.setJavaScriptEnabled(true);
+                ps.setDomStorageEnabled(true);
+                ps.setDatabaseEnabled(true);
+                ps.setCacheMode(WebSettings.LOAD_DEFAULT);
+                ps.setSupportMultipleWindows(false);
+                CookieManager.getInstance().setAcceptCookie(true);
+                CookieManager.getInstance().setAcceptThirdPartyCookies(portalWebView, true);
+                portalWebView.setWebChromeClient(new WebChromeClient());
+                portalWebView.setWebViewClient(new WebViewClient() {
+                    @Override
+                    public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                        String scheme = request.getUrl().getScheme();
+                        return !"https".equals(scheme) && !"http".equals(scheme);
+                    }
+                });
+
+                portalContainer.addView(bar, new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, dp(48)
+                ));
+                portalContainer.addView(portalWebView, new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
+                ));
+                rootLayout.addView(portalContainer, new FrameLayout.LayoutParams(
+                        FrameLayout.LayoutParams.MATCH_PARENT,
+                        FrameLayout.LayoutParams.MATCH_PARENT
+                ));
+            }
+            portalTitleView.setText(title != null && !title.isEmpty() ? title : "Online Chess");
+            portalContainer.setVisibility(View.VISIBLE);
+            portalWebView.loadUrl(url);
+        });
+    }
+
+    private void closeServerPortal() {
+        runOnUiThread(() -> {
+            if (portalContainer != null) {
+                portalContainer.setVisibility(View.GONE);
+            }
+            if (portalWebView != null) {
+                portalWebView.loadUrl("about:blank");
+            }
+        });
     }
 
     public class StockfishBridge {
@@ -154,54 +272,97 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
-        public void fetchLichess(String reqId, String urlStr) {
-            if (urlStr == null || !urlStr.startsWith("https://lichess.org/")) {
-                dispatchLichess(reqId, false, "");
-                return;
-            }
-            new Thread(() -> {
-                HttpURLConnection conn = null;
+        public void openExternalUrl(String url) {
+            if (url == null || !url.startsWith("https://")) return;
+            runOnUiThread(() -> {
                 try {
-                    URL url = new URL(urlStr);
-                    conn = (HttpURLConnection) url.openConnection();
-                    conn.setRequestMethod("GET");
-                    conn.setConnectTimeout(7000);
-                    conn.setReadTimeout(9000);
-                    conn.setRequestProperty("User-Agent", "FireChess-Android/1.3");
-                    if (urlStr.contains("/api/tv/channels")) {
-                        conn.setRequestProperty("Accept", "application/json");
-                    }
-                    int code = conn.getResponseCode();
-                    if (code != 200) {
-                        dispatchLichess(reqId, false, "");
-                        return;
-                    }
-                    try (InputStream is = conn.getInputStream();
-                         ByteArrayOutputStream bos = new ByteArrayOutputStream()) {
-                        byte[] buf = new byte[8192];
-                        int n;
-                        while ((n = is.read(buf)) != -1) bos.write(buf, 0, n);
-                        dispatchLichess(reqId, true, new String(bos.toByteArray(), StandardCharsets.UTF_8));
-                    }
-                } catch (Exception e) {
-                    dispatchLichess(reqId, false, "");
-                } finally {
-                    if (conn != null) conn.disconnect();
-                }
-            }, "lichess-tv-fetch").start();
+                    startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+                } catch (Exception ignored) {}
+            });
         }
-    }
 
-    private void dispatchLichess(String reqId, boolean ok, String body) {
-        runOnUiThread(() -> {
-            if (webView != null) {
+        @JavascriptInterface
+        public void openPortal(String url, String title) {
+            openServerPortal(url, title);
+        }
+
+        @JavascriptInterface
+        public void closePortal() {
+            closeServerPortal();
+        }
+
+        // Backwards-compatible helper used by v1.3
+        @JavascriptInterface
+        public void fetchLichess(String reqId, String urlStr) {
+            onlineClient.request(reqId, "GET", urlStr, null, null, (id, status, body) -> {
                 String js = "window.onLichessResponse && window.onLichessResponse("
-                        + JSONObject.quote(reqId) + ","
-                        + (ok ? "true" : "false") + ","
+                        + JSONObject.quote(id) + ","
+                        + (status >= 200 && status < 300 ? "true" : "false") + ","
                         + JSONObject.quote(body != null ? body : "") + ");";
-                webView.evaluateJavascript(js, null);
-            }
-        });
+                evalJs(js);
+            });
+        }
+
+        // General HTTPS REST helper for Lichess / PlayStrategy / Explorer APIs
+        @JavascriptInterface
+        public void httpRequest(String reqId, String method, String urlStr, String token, String formBody) {
+            onlineClient.request(reqId, method, urlStr, token, formBody, (id, status, body) -> {
+                String js = "window.onOnlineHttp && window.onOnlineHttp("
+                        + JSONObject.quote(id) + ","
+                        + status + ","
+                        + JSONObject.quote(body != null ? body : "") + ");";
+                evalJs(js);
+            });
+        }
+
+        // NDJSON Streaming helper for Lichess TV live feed + Lichess/PlayStrategy Board API streams
+        @JavascriptInterface
+        public void startStream(String streamId, String method, String urlStr, String token, String formBody) {
+            onlineClient.startStream(streamId, method, urlStr, token, formBody, new OnlineStreamClient.StreamCallback() {
+                @Override
+                public void onLine(String sid, String line) {
+                    String js = "window.onOnlineStreamLine && window.onOnlineStreamLine("
+                            + JSONObject.quote(sid) + ","
+                            + JSONObject.quote(line) + ");";
+                    evalJs(js);
+                }
+
+                @Override
+                public void onClosed(String sid, int status, String error) {
+                    String js = "window.onOnlineStreamClosed && window.onOnlineStreamClosed("
+                            + JSONObject.quote(sid) + ","
+                            + status + ","
+                            + JSONObject.quote(error != null ? error : "") + ");";
+                    evalJs(js);
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void stopStream(String streamId) {
+            if (onlineClient != null) onlineClient.stopStream(streamId);
+        }
+
+        // FICS (Free Internet Chess Server — freechess.org:5000) native TCP bridge
+        @JavascriptInterface
+        public void ficsConnect(String user, String pass) {
+            if (ficsClient != null) ficsClient.connect(user, pass);
+        }
+
+        @JavascriptInterface
+        public void ficsSend(String cmd) {
+            if (ficsClient != null) ficsClient.send(cmd);
+        }
+
+        @JavascriptInterface
+        public void ficsDisconnect() {
+            if (ficsClient != null) ficsClient.disconnect();
+        }
+
+        @JavascriptInterface
+        public boolean ficsIsConnected() {
+            return ficsClient != null && ficsClient.isConnected();
+        }
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -221,19 +382,30 @@ public class MainActivity extends Activity {
         }
 
         vibrator = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
-
-        stockfish = new StockfishEngine(this, line -> runOnUiThread(() -> {
-            if (webView != null) {
-                String quoted = JSONObject.quote(line);
-                webView.evaluateJavascript(
-                        "window.onStockfishLine && window.onStockfishLine(" + quoted + ");",
-                        null
-                );
+        onlineClient = new OnlineStreamClient();
+        ficsClient = new FicsClient(new FicsClient.Listener() {
+            @Override
+            public void onStatus(String status, String handle) {
+                String js = "window.onFicsStatus && window.onFicsStatus("
+                        + JSONObject.quote(status) + ","
+                        + JSONObject.quote(handle != null ? handle : "") + ");";
+                evalJs(js);
             }
-        }));
 
-        FrameLayout root = new FrameLayout(this);
-        root.setBackgroundColor(barColor);
+            @Override
+            public void onLine(String line) {
+                String js = "window.onFicsLine && window.onFicsLine("
+                        + JSONObject.quote(line) + ");";
+                evalJs(js);
+            }
+        });
+
+        stockfish = new StockfishEngine(this, line -> evalJs(
+                "window.onStockfishLine && window.onStockfishLine(" + JSONObject.quote(line) + ");"
+        ));
+
+        rootLayout = new FrameLayout(this);
+        rootLayout.setBackgroundColor(barColor);
 
         webView = new WebView(this);
         webView.setBackgroundColor(Color.parseColor("#11171a"));
@@ -262,13 +434,12 @@ public class MainActivity extends Activity {
             }
         });
 
-        root.addView(webView, new FrameLayout.LayoutParams(
+        rootLayout.addView(webView, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.MATCH_PARENT
         ));
 
-        // Clean edge-to-edge system bar & cutout padding from Android 7 (API 24) through Android 16 (API 36)
-        root.setOnApplyWindowInsetsListener((v, insets) -> {
+        rootLayout.setOnApplyWindowInsetsListener((v, insets) -> {
             int top, bottom, left, right;
             if (Build.VERSION.SDK_INT >= 30) {
                 android.graphics.Insets sys = insets.getInsets(
@@ -288,8 +459,8 @@ public class MainActivity extends Activity {
             return insets;
         });
 
-        setContentView(root);
-        root.requestApplyInsets();
+        setContentView(rootLayout);
+        rootLayout.requestApplyInsets();
 
         if (savedInstanceState != null) {
             webView.restoreState(savedInstanceState);
@@ -307,6 +478,14 @@ public class MainActivity extends Activity {
     }
 
     private void handleBackNavigation() {
+        if (portalContainer != null && portalContainer.getVisibility() == View.VISIBLE) {
+            if (portalWebView != null && portalWebView.canGoBack()) {
+                portalWebView.goBack();
+            } else {
+                closeServerPortal();
+            }
+            return;
+        }
         if (webView == null) {
             finish();
             return;
@@ -353,6 +532,14 @@ public class MainActivity extends Activity {
             getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(backCallback);
             backCallback = null;
         }
+        if (onlineClient != null) {
+            onlineClient.stopAll();
+            onlineClient = null;
+        }
+        if (ficsClient != null) {
+            ficsClient.disconnect();
+            ficsClient = null;
+        }
         if (stockfish != null) {
             stockfish.destroy();
             stockfish = null;
@@ -360,6 +547,10 @@ public class MainActivity extends Activity {
         if (tts != null) {
             try { tts.shutdown(); } catch (Exception ignored) {}
             tts = null;
+        }
+        if (portalWebView != null) {
+            portalWebView.destroy();
+            portalWebView = null;
         }
         if (webView != null) {
             webView.destroy();

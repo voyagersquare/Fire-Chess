@@ -1563,3 +1563,83 @@ body.a11y-mode .small {
 .search-inp:focus {
   border-color: var(--acc);
 }
+
+/* === Enlarged Study, Guided Lessons Catalog & Live Lichess TV (Fire Chess style) === */
+.study-board-wrap {
+  width: 100%;
+  max-width: 100%;
+  aspect-ratio: 1 / 1;
+  margin: 0 auto;
+}
+.study-tools {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 5px;
+  margin-top: 8px;
+}
+.study-tools .scrub-btn {
+  padding: 7px 3px;
+  font-size: 11px;
+  text-align: center;
+}
+.study-note {
+  margin-top: 8px;
+  padding: 9px 11px;
+  background: var(--inp);
+  border: 1px solid var(--acc-brd);
+  border-radius: 9px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: #dbe6eb;
+}
+.lesson-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 0;
+  border-bottom: 1px solid rgba(42, 54, 60, 0.7);
+}
+.lesson-row:last-child {
+  border-bottom: none;
+}
+.lesson-meta {
+  flex: 1;
+  min-width: 0;
+}
+.lesson-name {
+  display: flex;
+  align-items: center;
+  font-size: 12.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lesson-meta small {
+  display: block;
+  font-size: 10.5px;
+  color: var(--mut);
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.eco-tag {
+  font-size: 10px;
+  font-weight: 800;
+  padding: 2px 5px;
+  border-radius: 5px;
+  background: var(--acc-soft);
+  color: var(--acc-hi);
+  margin-right: 6px;
+  flex-shrink: 0;
+}
+.lesson-btns {
+  display: flex;
+  gap: 4px;
+  flex-shrink: 0;
+}
+.tv-live-panel {
+  display: none;
+  margin-bottom: 10px;
+}

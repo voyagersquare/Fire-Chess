@@ -125,6 +125,9 @@
       rvGen++;
       sfCancelSearch();
     }
+    if (tab !== 'tournaments' && currentTab === 'tournaments' && window.stopLichessTvStream) {
+      window.stopLichessTvStream();
+    }
     if (tab !== 'settings') prevTabBeforeSettings = currentTab;
     currentTab = tab;
     document.querySelectorAll('.scr').forEach(s => s.classList.remove('act'));
@@ -144,11 +147,18 @@
     if (tab === 'home') renderHome();
     if (tab === 'board') renderBoard();
     if (tab === 'puzzles') renderPuzzlesHub();
-    if (tab === 'learn') renderExplorer();
+    if (tab === 'learn') {
+      if (window.renderEnhancedLearn) window.renderEnhancedLearn();
+      else renderExplorer();
+    }
     if (tab === 'profile') renderProfile();
     if (tab === 'settings') renderSettings();
     if (tab === 'editor') renderEditor();
-    if (tab === 'tournaments') renderTournaments();
+    if (tab === 'tournaments') {
+      if (trTab === 'tv' && window.renderLichessTV) window.renderLichessTV();
+      else if (trTab === 'famous' && window.renderFamousGames) window.renderFamousGames();
+      else renderTournaments();
+    }
   }
   window.goTab = goTab;
 
@@ -374,6 +384,8 @@
     document.querySelectorAll('#lobby-mode-seg .seg-btn').forEach(b => b.classList.remove('act'));
     el.classList.add('act');
     document.getElementById('lobby-bot-card').style.display = m === 'bot' ? 'block' : 'none';
+    const onCard = document.getElementById('lobby-online-card');
+    if (onCard) onCard.style.display = m === 'online' ? 'block' : 'none';
     const f2fCard = document.getElementById('lobby-f2f-card');
     if (f2fCard) f2fCard.style.display = m === 'pass' ? 'block' : 'none';
     document.getElementById('lobby-wait-txt').textContent = m === 'bot'
@@ -569,6 +581,7 @@
   }
 
   function launchGame(customFen) {
+    if (window.clearExternalOnline) window.clearExternalOnline();
     sfCancelSearch();
     rvGen++;
     const variantEl = document.getElementById('lobby-variant');
@@ -813,6 +826,11 @@
       if (m.color === 'w') wT += iSec; else bT += iSec;
       if (window.onM2MovePlayed) window.onM2MovePlayed(m, G);
       else playTone(m.captured ? 210 : 430, 'triangle', 0.07);
+      if (window.isExternalOnlineActive && window.isExternalOnlineActive()) {
+        renderBoard(); updClocks();
+        window.sendExternalOnlineMove(f, t, m.promotion || '');
+        return true;
+      }
       setEvalUI(evalStatic(G) / 100);
       renderBoard(); updClocks(); saveGame();
       if (!checkGameEnd() && mode !== 'pass') setTimeout(botMove, 220);
@@ -1046,8 +1064,21 @@
     openGameReview(G.pgn() || '', title);
   }
 
-  window.resignGame = function () { if (!over) finishGame('You Resigned • Black Won', 'loss'); };
-  window.offerDraw = function () { if (!over) finishGame('Draw Agreed', 'draw'); };
+  window.resignGame = function () {
+    if (window.isExternalOnlineActive && window.isExternalOnlineActive()) {
+      window.resignExternalOnline();
+      showToast('Resignation sent to server');
+      return;
+    }
+    if (!over) finishGame('You Resigned • Black Won', 'loss');
+  };
+  window.offerDraw = function () {
+    if (window.isExternalOnlineActive && window.isExternalOnlineActive()) {
+      window.drawExternalOnline();
+      return;
+    }
+    if (!over) finishGame('Draw Agreed', 'draw');
+  };
   window.flipBoard = function () { flip = !flip; syncPlayerStrips(); renderBoard(); updClocks(); };
 
   // Pointer drag & tap handler
@@ -1465,7 +1496,7 @@
   };
 
   // ---- LEARN & OPENING EXPLORER ----
-  let opHistory = ['e4', 'c5'];
+  let opHistory = [];
 
   function renderExplorer() {
     const c = new Chess();
@@ -1501,7 +1532,8 @@
     // Lesson mini-board
     const lc = new Chess();
     window.CHESS_DATA.lesson.moves.slice(0, 6).forEach(s => lc.move(s));
-    window.renderMiniBoard(lc.fen(), document.getElementById('lesson-mini-board'), {});
+    const lmb = document.getElementById('lesson-mini-board');
+    if (lmb) window.renderMiniBoard(lc.fen(), lmb, {});
     const pct = Math.min(100, Math.round(((S.lessonIdx || 0) / window.CHESS_DATA.lesson.moves.length) * 100));
     document.getElementById('lesson-pct').textContent = `${pct}% Complete`;
     document.getElementById('lesson-prog').style.width = `${pct}%`;
@@ -1566,6 +1598,7 @@
     trTab = tab;
     document.querySelectorAll('#tr-seg .seg-btn').forEach(b => b.classList.remove('act'));
     el.classList.add('act');
+    if (tab !== 'tv' && window.closeTvLivePlayer) window.closeTvLivePlayer();
     const fgCtrl = document.getElementById('fg-controls');
     if (fgCtrl) fgCtrl.style.display = tab === 'famous' ? 'flex' : 'none';
     if (tab === 'famous' && window.renderFamousGames) { window.renderFamousGames(); return; }
@@ -1866,6 +1899,35 @@
       launchGame(fen);
       closeModal('m-pgn');
       return true;
+    },
+    syncExternalOnlineGame: (payload) => {
+      if (!payload || !payload.game) return;
+      G = payload.game;
+      lmv = payload.lastMove || null;
+      pCol = payload.myColor || 'w';
+      flip = pCol === 'b';
+      mode = 'online';
+      curOppName = payload.oppName || 'Online';
+      curOppElo = payload.oppElo || '?';
+      wT = payload.wSec || 0;
+      bT = payload.bSec || 0;
+      over = !!payload.ended;
+      vPly = null; sel = null; leg = [];
+      syncPlayerStrips();
+      const stEl = document.getElementById('board-status');
+      if (stEl && payload.statusLabel) stEl.textContent = payload.statusLabel;
+      if (currentTab !== 'board') goTab('board');
+      else renderBoard();
+      updClocks();
+      if (!over) startTimer();
+      else {
+        if (tmr) clearInterval(tmr);
+        const w = payload.winner;
+        const outcome = !w ? 'draw' : ((w === 'white' && pCol === 'w') || (w === 'black' && pCol === 'b') ? 'win' : 'loss');
+        const ttl = payload.endReason ? `Online • ${payload.endReason}` : 'Online Game Over';
+        over = false; // allow finishGame to record & open Game Review
+        finishGame(ttl, outcome);
+      }
     }
   };
   sfInit();

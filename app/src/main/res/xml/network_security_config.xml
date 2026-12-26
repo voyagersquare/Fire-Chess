@@ -3,5 +3,11 @@
     <base-config cleartextTrafficPermitted="false" />
     <domain-config cleartextTrafficPermitted="false">
         <domain includeSubdomains="true">lichess.org</domain>
+        <domain includeSubdomains="true">lichess.ovh</domain>
+        <domain includeSubdomains="true">playstrategy.org</domain>
+        <domain includeSubdomains="true">freechess.club</domain>
+        <domain includeSubdomains="true">freechess.org</domain>
+        <domain includeSubdomains="true">pychess.org</domain>
+        <domain includeSubdomains="true">chess.com</domain>
     </domain-config>
 </network-security-config>

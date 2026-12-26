@@ -143,6 +143,21 @@
           <button class="seg-btn" onclick="setMode('pass',this)">Friend</button>
         </div>
 
+        <!-- Free Online Chess Servers Card -->
+        <div class="card" id="lobby-online-card" style="padding:12px">
+          <div class="row-between" style="margin-bottom:8px">
+            <span class="small" style="font-weight:800;letter-spacing:.03em">ONLINE CHESS SERVERS</span>
+            <span class="small" style="color:var(--acc-hi);font-weight:700">100% Free</span>
+          </div>
+          <div class="pill-row" id="online-srv-pills" style="margin-bottom:10px;gap:5px">
+            <button class="pill act" data-srv="lichess" style="padding:5px 9px;font-size:11px" onclick="selectOnlineServer('lichess',this)">Lichess</button>
+            <button class="pill" data-srv="fics" style="padding:5px 9px;font-size:11px" onclick="selectOnlineServer('fics',this)">FICS Guest</button>
+            <button class="pill" data-srv="playstrategy" style="padding:5px 9px;font-size:11px" onclick="selectOnlineServer('playstrategy',this)">PlayStrategy</button>
+            <button class="pill" data-srv="more" style="padding:5px 9px;font-size:11px" onclick="selectOnlineServer('more',this)">More</button>
+          </div>
+          <div id="online-srv-body"></div>
+        </div>
+
         <div class="small" style="font-weight:700;color:#cfd8dc;margin-top:2px">Time Control</div>
         <div class="grid-2" id="lobby-tc-grid">
           <div class="lobby-tc" data-sec="60" data-inc="0" onclick="selectLobbyTC(60,0,this)">
@@ -531,29 +546,54 @@
     <section id="screen-learn" class="scr">
       <header class="topbar topbar-clean">
         <div class="topbar-title">Opening Explorer &amp; Study</div>
-        <button class="icon-btn" onclick="resetExplorer()" aria-label="Reset">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
-        </button>
+        <div class="topbar-actions">
+          <button class="icon-btn" onclick="flipStudyBoard()" aria-label="Flip Study Board">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 2l4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg>
+          </button>
+          <button class="icon-btn" onclick="clearActiveLesson()" aria-label="Reset to Move 1">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+          </button>
+        </div>
       </header>
 
       <div class="scr-scroll">
-        <div class="card" style="padding:12px">
-          <div class="daily-body" style="gap:12px">
-            <div class="mini-board-wrap md">
-              <div id="op-board" class="mini-board"></div>
-            </div>
-            <div class="daily-info">
-              <div style="font-size:18px;font-weight:800" id="op-title">1. e4 c5</div>
-              <div class="small muted" id="op-subtitle">Sicilian Defense • Open Variation</div>
-              <div style="display:flex;gap:6px;margin-top:6px">
-                <button class="btn-secondary" style="padding:5px 10px" onclick="stepBackExplorer()">← Back</button>
-                <button class="btn-secondary" style="padding:5px 10px" onclick="resetExplorer()">Start</button>
-              </div>
+        <!-- Enlarged Interactive Study Board (starts at Move 1) -->
+        <div class="card" style="padding:10px">
+          <div style="margin-bottom:8px">
+            <div style="font-size:15.5px;font-weight:800" id="op-title">Starting Position (Move 1)</div>
+            <div class="small muted" id="op-subtitle">Tap any piece or move below to explore or train from Move 1</div>
+          </div>
+
+          <div class="board-container" style="padding:0">
+            <div id="op-board" class="board-wrap study-board-wrap"></div>
+          </div>
+
+          <div class="pgn-scroll" id="op-line" style="margin-top:8px;padding:6px 2px;border-bottom:1px solid var(--brd)"></div>
+
+          <div class="study-tools">
+            <button class="scrub-btn" onclick="resetExplorer()">|&lt; M1</button>
+            <button class="scrub-btn" onclick="stepBackExplorer()">←</button>
+            <button class="scrub-btn" onclick="stepForwardExplorer()">→</button>
+            <button class="scrub-btn" onclick="studyHintMove()">💡 Hint</button>
+            <button class="scrub-btn" style="background:var(--acc);color:#fff;border-color:var(--acc)" onclick="toggleStudyTrainMode()">🎯 Train</button>
+            <button class="scrub-btn" onclick="playStudyVsSF()">♟ SF19</button>
+          </div>
+
+          <div id="study-train-bar" class="row-between" style="display:none;margin-top:8px;gap:6px">
+            <span class="small muted">Train from Move 1 as:</span>
+            <div style="display:flex;gap:5px">
+              <button class="pill act" id="st-side-w" style="padding:4px 10px;font-size:11px" onclick="setStudyTrainSide('w')">♔ White</button>
+              <button class="pill" id="st-side-b" style="padding:4px 10px;font-size:11px" onclick="setStudyTrainSide('b')">♚ Black</button>
+              <button class="scrub-btn" onclick="clearActiveLesson()">✕</button>
             </div>
           </div>
-          <div class="pgn-scroll" id="op-line" style="margin-top:10px;padding-top:8px;border-top:1px solid var(--brd)"></div>
+
+          <div id="study-note-box" class="study-note" style="display:none">
+            <div id="study-note-txt"></div>
+          </div>
         </div>
 
+        <!-- Opening Explorer Table (Lichess Masters + Offline 3,865 ECO Tree) -->
         <div class="card">
           <div class="card-head" style="margin-bottom:6px">
             <div class="card-title-row normal-case">Opening Explorer <span class="muted small" id="eco-count-lbl"></span></div>
@@ -568,22 +608,31 @@
           <div id="op-rows"></div>
         </div>
 
+        <!-- Guided Lessons — ALL 141 Opening Families & ALL 3,865 ECO Openings -->
         <div class="card">
-          <div class="row-between" style="margin-bottom:6px">
-            <div style="font-size:14px;font-weight:700">Guided Lessons</div>
-            <div class="small muted" id="lesson-pct">0% Complete</div>
+          <div class="row-between" style="margin-bottom:4px">
+            <div style="font-size:14.5px;font-weight:800">Guided Lessons (All Openings)</div>
+            <div class="small muted" id="lesson-pct">0/141 (0%)</div>
           </div>
+          <div class="small muted" id="lessons-total-lbl" style="margin-bottom:8px">141 Families • 3,865 ECO Openings</div>
           <div class="prog-track"><div class="prog-fill" id="lesson-prog" style="width:0%"></div></div>
-          <div class="daily-body" style="gap:10px;margin-bottom:10px">
-            <div class="mini-board-wrap sm">
-              <div id="lesson-mini-board" class="mini-board"></div>
-            </div>
-            <div>
-              <div style="font-size:13.5px;font-weight:700">Mastering the Sicilian Defense</div>
-              <div class="small muted">Lesson 4 of 8: The Najdorf Variation</div>
-            </div>
+
+          <div class="seg" id="lesson-scope-seg" style="margin-bottom:8px">
+            <button class="seg-btn act" style="padding:6px;font-size:12px" onclick="setLessonScope('families',this)">All 141 Families</button>
+            <button class="seg-btn" style="padding:6px;font-size:12px" onclick="setLessonScope('all',this)">All 3,865 ECO Lines</button>
           </div>
-          <button class="btn-primary sm" onclick="openLesson()">Continue Lesson</button>
+
+          <div class="pill-row nowrap" id="lesson-vol-pills" style="margin-bottom:8px">
+            <button class="pill act" style="padding:4px 10px;font-size:11px" onclick="setLessonVol('ALL',this)">All</button>
+            <button class="pill" style="padding:4px 10px;font-size:11px" onclick="setLessonVol('A',this)">A: Flank</button>
+            <button class="pill" style="padding:4px 10px;font-size:11px" onclick="setLessonVol('B',this)">B: Semi-Open</button>
+            <button class="pill" style="padding:4px 10px;font-size:11px" onclick="setLessonVol('C',this)">C: Open/French</button>
+            <button class="pill" style="padding:4px 10px;font-size:11px" onclick="setLessonVol('D',this)">D: Closed</button>
+            <button class="pill" style="padding:4px 10px;font-size:11px" onclick="setLessonVol('E',this)">E: Indian</button>
+          </div>
+
+          <input id="lessons-search" class="search-inp" style="margin-bottom:8px" placeholder="Filter lessons (Sicilian, Ruy Lopez, London, E60...)" oninput="searchLessonsCatalog(this.value)" />
+          <div id="lessons-catalog"></div>
         </div>
       </div>
     </section>
@@ -611,6 +660,30 @@
           <input id="fg-search" class="search-inp" placeholder="Search 717 famous games (player, event, ECO)..." oninput="renderFamousGames()" />
           <div class="pill-row nowrap" id="fg-cols"></div>
         </div>
+        <!-- Live Lichess TV Real-Time Streaming Viewer -->
+        <div class="card tv-live-panel" id="tv-live-panel" style="padding:10px">
+          <div class="row-between" style="margin-bottom:6px">
+            <strong class="small" id="tv-live-hdr"><span class="dot-red"></span>LIVE • Lichess TV</strong>
+            <div style="display:flex;gap:4px">
+              <button class="scrub-btn" onclick="flipTvBoard()">⇅ Flip</button>
+              <button class="scrub-btn" style="color:var(--acc-hi)" onclick="analyzeCurrentTvGame()">🔍 SF19</button>
+              <button class="scrub-btn" onclick="closeTvLivePlayer()">✕</button>
+            </div>
+          </div>
+          <div class="player-strip" style="padding:3px 2px">
+            <div class="player-name" id="tv-top-name">Black</div>
+            <div class="clock-box" id="tv-top-clk" style="font-size:14px;padding:3px 8px;min-width:62px">00:00</div>
+          </div>
+          <div class="board-container" style="padding:0;margin:4px 0">
+            <div class="board-wrap" id="tv-live-board"></div>
+          </div>
+          <div class="player-strip" style="padding:3px 2px">
+            <div class="player-name" id="tv-bot-name">White</div>
+            <div class="clock-box act" id="tv-bot-clk" style="font-size:14px;padding:3px 8px;min-width:62px">00:00</div>
+          </div>
+          <div class="small muted center-text" id="tv-live-status" style="margin-top:4px">Connecting…</div>
+        </div>
+
         <div class="card" id="tr-list" style="padding:4px 14px"></div>
       </div>
     </section>
@@ -938,5 +1011,7 @@
 
   <script src="app.js"></script>
   <script src="m2_core.js"></script>
+  <script src="study_lessons.js"></script>
+  <script src="online_tv.js"></script>
 </body>
 </html>

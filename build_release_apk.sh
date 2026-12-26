@@ -14,8 +14,8 @@ APKSIGNER="${BUILD_TOOLS}/apksigner"
 PACKAGE_NAME="com.voyagersquare.firechess"
 MIN_SDK="24"
 TARGET_SDK="36"
-VERSION_CODE="${VERSION_CODE:-5}"
-VERSION_NAME="${VERSION_NAME:-1.3.0}"
+VERSION_CODE="${VERSION_CODE:-6}"
+VERSION_NAME="${VERSION_NAME:-1.4.0}"
 
 BUILD_DIR="${ROOT_DIR}/build/release-cli"
 GEN_DIR="${BUILD_DIR}/gen"
@@ -46,7 +46,7 @@ if [ ! -f "${KS_PATH}" ]; then
 fi
 
 echo "[1/8] Checking bundled web app assets..."
-for f in index.html styles.css chess.min.js pieces.js data.js i18n.js app.js m2_core.js lichess_puzzles.json famous_games.json eco_openings.tsv STOCKFISH_LICENSE.txt; do
+for f in index.html styles.css chess.min.js pieces.js data.js i18n.js app.js m2_core.js study_lessons.js online_tv.js lichess_puzzles.json famous_games.json eco_openings.tsv STOCKFISH_LICENSE.txt; do
     if [ ! -f "${ROOT_DIR}/app/src/main/assets/${f}" ]; then
         echo "ERROR: Missing asset app/src/main/assets/${f}" >&2
         exit 1
