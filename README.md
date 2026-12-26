@@ -1,22 +1,27 @@
 # Fire Chess (Android 13 • Stockfish 19 NNUE)
 
-Offline Android 13 (`targetSdk 33`, `minSdk 26`, `arm64-v8a`) šahovska aplikacija sa službenim ugrađenim **Stockfish 19 NNUE** engineom (`sf_19`).
+Offline Android 13 (`targetSdk 33`, `minSdk 26`, `arm64-v8a`) šahovska aplikacija sa službenim ugrađenim **Stockfish 19 NNUE** engineom (`sf_19`), originalnim **Fire Chess UI-jem** i svim proširenim bazama i značajkama iz **Chess-M2**.
 
-## Glavne značajke
-- **Stockfish 19 NNUE (nativni ARM64 UCI bridge)** — 100% offline, bez sporog WebAssemblyja; podržava 5 razina jačine (`Lvl 1` do `Max 3500+ Elo`), živu evaluacijsku traku (`cp` / `M#`), automatski broj threadova i stvarnu analizu u **Game Review** ekranu. *(Automatski fallback na lokalni JS minimax ako uređaj nije ARM64.)*
-- **10 ekrana izrađenih po referentnim dizajnima:** Home (donut grafikon), Play Lobby, Active Board, Game Review (eval traka, čipovi poteza, coach savjet, Advantage Graph), Puzzles Hub + Puzzle Rush (3:00), Opening Explorer & Najdorf lekcija, Tournaments & Live, Profile (12-mjesečni Elo graf), Settings (4 teme ploče + 4 SVG seta figura) i Board Editor.
-- **Vektorski SVG setovi figura:** `Neo`, `Merida`, `Alpha`, `Classic`.
-- **Android 13 podrška:** `targetSdk 33`, `extractNativeLibs="true"`, predictive back (`enableOnBackInvokedCallback="true"`), tamne trake sustava i adaptive + monochrome ikona.
+## Značajke (`v1.2.0`)
+- **Stockfish 19 NNUE (nativni ARM64 UCI bridge)** — 100% offline; `Skill Level 0–20` (`Max 3500+`), opcionalni `UCI_LimitStrength` + `UCI_Elo` (`1320–3190`), `Threads` (`1–4`), `Hash` (`16–128 MB`), `MultiPV` (Top 3 linije), `UCI_ShowWDL` (W/D/L %), `UCI_Chess960` i živa analiza u Game Reviewu.
+- **1,000 Lichess zagonetki (`lichess_puzzles.json`)** — višepotezne zagonetke s automatskim potezom protivnika, temama (`Forks`, `Pins`, `Endgames`, `Mates in 1/2`, `Back-Rank`, `Sacrifices`, `Kingside`), Puzzle Rush (3:00) i praćenjem neuspjelih zagonetki.
+- **717 slavnih partija (`famous_games.json`)** — kolekcije (Fischer, Euwe, Tal, Carlsen, Nakamura, Caruana, Firouzja, Gukesh, Nepomniachtchi, Immortal Classics) s pretragom i direktnim otvaranjem u Game Reviewu.
+- **3,865 ECO otvaranja (`eco_openings.tsv`)** — A–Z pretraga i prikaz linija u *Learn & Opening Explorer*.
+- **Board Vision (30s / 60s)** — trener brzine prepoznavanja koordinata s preciznošću i spremljenim rekordima.
+- **Pravi Scharnagl Chess960 (#0–#959)** + `Custom Time Control` + *Face-to-Face* rotacija crnih figura u *Pass & Play*.
+- **In-App PGN/FEN Buffer & Android Share Sheet** — trajno spremljene pozicije/partije (`All`/`FEN`/`PGN`), brzo učitavanje, igranje iz FEN-a i dijeljenje putem sustava.
+- **Game Review nadogradnje:** `Inaccuracy (?!)`, *Auto-Play* reprodukcija, taktičke oznake motiva i SVG strelice poteza/savjeta na ploči.
+- **Audio, haptics, TTS i pristupačnost:** različiti SFX zvukovi, vibracija, Android `TextToSpeech` najava poteza, toggle za koordinate, Accessibility Mode, **6 tema ploče**, **4 SVG seta figura** i **12 jezika** (`en`, `hr`, `sr`, `de`, `fr`, `it`, `es`, `ru`, `cs`, `pl`, `hi`, `zh`).
 
 ## Preuzimanje
-- **Release APK s ugrađenim Stockfish 19 (`v1.1.0`):** `releases/Fire-Chess-v1.1.0-Stockfish19.apk` (`~76.2 MiB`, potpisano release ključem `v2`/`v3`).
-- Nadogradnja iz `Fire-Chess-v1.0.0.apk` radi izravno (isti paket i isti potpis, `versionCode 3`).
+- **Release APK (`v1.2.0`):** `releases/Fire-Chess-v1.2.0-Stockfish19.apk` (**76,50 MiB**, `versionCode 4`, potpisano release ključem `v2`/`v3`).
+- Nadograđuje `v1.0.0` i `v1.1.0` izravno bez brisanja spremljenih podataka.
 
 ## Izgradnja Release APK-a
 ```bash
 ./build_release_apk.sh
 ```
-Skripta automatski preuzima službeni `stockfish-android-arm64-universal.tar.gz` (`sf_19`) ako nedostaje u `build/jniLibs/arm64-v8a/libstockfish.so`, pakira ga, poravnava i potpisuje APK vašim privatnim keystoreom (`KS_PATH`, `KS_PASS`, `KEY_ALIAS`).
 
-## Licenca za engine
-Stockfish 19 uključen je pod licencom **GPL-3.0** (`app/src/main/assets/STOCKFISH_LICENSE.txt`). Izvor: https://github.com/official-stockfish/Stockfish/releases/tag/sf_19
+## Licence
+- **Stockfish 19:** GPL-3.0 (`app/src/main/assets/STOCKFISH_LICENSE.txt`)
+- **Baze zagonetki, slavnih partija i ECO otvaranja:** preneseno iz [voyagersquare/Chess-M2](https://github.com/voyagersquare/Chess-M2).

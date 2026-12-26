@@ -18,7 +18,9 @@
     green: ['#eaecd0', '#769656'],
     wood: ['#f0d9b5', '#b58863'],
     slate: ['#cbd5e1', '#475569'],
-    midnight: ['#64748b', '#1e293b']
+    midnight: ['#64748b', '#1e293b'],
+    ocean: ['#dee3e6', '#5d8aa8'],
+    contrast: ['#fff59d', '#1a1a1a']
   };
   const PIECE_STYLES = [
     { id: 'neo', label: 'Neo' },
@@ -167,8 +169,9 @@
         return true;
       }
     }
-    if (currentTab === 'puzzles' && document.getElementById('pz-solver').style.display !== 'none') {
-      closePuzzleSolver();
+    if (currentTab === 'puzzles' && (document.getElementById('pz-solver').style.display !== 'none' || document.getElementById('pz-vision').style.display !== 'none')) {
+      if (document.getElementById('pz-vision').style.display !== 'none' && window.closeBoardVision) window.closeBoardVision();
+      else closePuzzleSolver();
       return true;
     }
     if (currentTab !== 'home') {
@@ -235,7 +238,7 @@
   };
 
   function renderSettings() {
-    document.querySelectorAll('#set-themes .theme-card').forEach(c => {
+    document.querySelectorAll('#set-themes .theme-card, #set-themes-extra .theme-card').forEach(c => {
       c.classList.toggle('sel', c.dataset.t === S.prefs.theme);
     });
     const psWrap = document.getElementById('set-pstyles');
@@ -366,6 +369,8 @@
     document.querySelectorAll('#lobby-mode-seg .seg-btn').forEach(b => b.classList.remove('act'));
     el.classList.add('act');
     document.getElementById('lobby-bot-card').style.display = m === 'bot' ? 'block' : 'none';
+    const f2fCard = document.getElementById('lobby-f2f-card');
+    if (f2fCard) f2fCard.style.display = m === 'pass' ? 'block' : 'none';
     document.getElementById('lobby-wait-txt').textContent = m === 'bot'
       ? `Instant offline match vs Local AI (Lvl ${bLvl})`
       : (m === 'pass' ? 'Two players on this device' : 'Estimated wait: < 5s (Simulated Opponent)');
@@ -411,19 +416,36 @@
     launchGame();
   };
 
+  let curIs960 = false;
+  let cur960Id = 518;
+  function chess960FromId(rawId) {
+    const id = Math.max(0, Math.min(959, rawId));
+    const board = new Array(8).fill('');
+    let n = id;
+    board[(n % 4) * 2 + 1] = 'B'; n = Math.floor(n / 4);
+    board[(n % 4) * 2] = 'B'; n = Math.floor(n / 4);
+    const placeEmpty = (idx, ch) => {
+      let seen = 0;
+      for (let i = 0; i < 8; i++) {
+        if (!board[i]) { if (seen === idx) { board[i] = ch; return; } seen++; }
+      }
+    };
+    placeEmpty(n % 6, 'Q'); n = Math.floor(n / 6);
+    const pairs = [[0,1],[0,2],[0,3],[0,4],[1,2],[1,3],[1,4],[2,3],[2,4],[3,4]];
+    const empties = [];
+    for (let i = 0; i < 8; i++) if (!board[i]) empties.push(i);
+    board[empties[pairs[n][0]]] = 'N';
+    board[empties[pairs[n][1]]] = 'N';
+    const rem = [];
+    for (let i = 0; i < 8; i++) if (!board[i]) rem.push(i);
+    board[rem[0]] = 'R'; board[rem[1]] = 'K'; board[rem[2]] = 'R';
+    const wRank = board.join('');
+    return { id, fen: `${wRank.toLowerCase()}/pppppppp/8/8/8/8/PPPPPPPP/${wRank} w KQkq - 0 1` };
+  }
   function generateChess960Fen() {
-    // Simple randomized legal-ish back rank shuffle keeping bishops on opposite colors and K between rooks
-    const back = new Array(8).fill(null);
-    const evens = [0, 2, 4, 6], odds = [1, 3, 5, 7];
-    back[evens[Math.floor(Math.random() * 4)]] = 'b';
-    back[odds[Math.floor(Math.random() * 4)]] = 'b';
-    const rem = () => back.map((v, i) => (v === null ? i : -1)).filter(i => i >= 0);
-    let r = rem(); back[r[Math.floor(Math.random() * r.length)]] = 'q';
-    r = rem(); back[r[Math.floor(Math.random() * r.length)]] = 'n';
-    r = rem(); back[r[Math.floor(Math.random() * r.length)]] = 'n';
-    r = rem(); back[r[0]] = 'r'; back[r[1]] = 'k'; back[r[2]] = 'r';
-    const bStr = back.join('');
-    return `${bStr}/pppppppp/8/8/8/8/PPPPPPPP/${bStr.toUpperCase()} w - - 0 1`;
+    const pos = chess960FromId(Math.floor(Math.random() * 960));
+    cur960Id = pos.id;
+    return pos.fen;
   }
 
   // ---- ACTIVE GAME ENGINE ----
@@ -546,11 +568,16 @@
     rvGen++;
     const variantEl = document.getElementById('lobby-variant');
     const use960 = !customFen && variantEl && variantEl.value === 'chess960';
+    curIs960 = !!use960;
     G = new Chess();
     if (customFen) {
       G.load(customFen);
     } else if (use960) {
       G.load(generateChess960Fen());
+      if (sfReady) sfSend('setoption name UCI_Chess960 value true');
+    } else {
+      cur960Id = 518;
+      if (sfReady) sfSend('setoption name UCI_Chess960 value false');
     }
     pCol = pColPref === 'r' ? (Math.random() < 0.5 ? 'w' : 'b') : pColPref;
     flip = pCol === 'b';
@@ -670,6 +697,7 @@
       }
     }
     bd.innerHTML = html;
+    if (window.onM2BoardRendered) window.onM2BoardRendered(bd, flip, mode, ch);
 
     renderCaptured(ch.history({ verbose: true }));
     document.getElementById('sc-first').disabled = !tot || ply === 0;
@@ -778,7 +806,8 @@
       if (!m) return false;
       vPly = null; lmv = m; sel = null; leg = [];
       if (m.color === 'w') wT += iSec; else bT += iSec;
-      playTone(m.captured ? 210 : 430, 'triangle', 0.07);
+      if (window.onM2MovePlayed) window.onM2MovePlayed(m, G);
+      else playTone(m.captured ? 210 : 430, 'triangle', 0.07);
       setEvalUI(evalStatic(G) / 100);
       renderBoard(); updClocks(); saveGame();
       if (!checkGameEnd() && mode !== 'pass') setTimeout(botMove, 220);
@@ -855,8 +884,13 @@
       const threads = (window.StockfishNative && window.StockfishNative.getRecommendedThreads)
         ? window.StockfishNative.getRecommendedThreads()
         : 2;
-      sfSend(`setoption name Hash value 32`);
-      sfSend(`setoption name Threads value ${threads}`);
+      const m2 = window.M2_PREFS || {};
+      const hashMb = m2.hashMb || 32;
+      const thr = m2.threads || threads;
+      sfSend(`setoption name Hash value ${hashMb}`);
+      sfSend(`setoption name Threads value ${thr}`);
+      sfSend('setoption name UCI_ShowWDL value true');
+      sfSend(`setoption name MultiPV value ${m2.multiPv ? 3 : 1}`);
       sfSend('isready');
       syncBotLabel();
       if (currentTab === 'board') {
@@ -870,6 +904,7 @@
       return;
     }
     if (line.startsWith('info ')) {
+      if (window.onM2StockfishInfo) window.onM2StockfishInfo(line, sfCurrentTurn);
       const cpMatch = line.match(/score cp (-?\d+)/);
       const mateMatch = line.match(/score mate (-?\d+)/);
       if (mateMatch) {
@@ -910,7 +945,8 @@
     if (!ex || over) return;
     vPly = null; lmv = ex;
     if (ex.color === 'w') wT += iSec; else bT += iSec;
-    playTone(ex.captured ? 195 : 370, 'sine', 0.065);
+    if (window.onM2MovePlayed) window.onM2MovePlayed(ex, G);
+    else playTone(ex.captured ? 195 : 370, 'sine', 0.065);
     renderBoard(); updClocks(); saveGame();
     if (!checkGameEnd() && pmQ.length) setTimeout(runPremove, 70);
   }
@@ -947,7 +983,14 @@
         }
       }, cfg.movetime + 2500);
 
-      sfSend(`setoption name Skill Level value ${cfg.skill}`);
+      const m2p = window.M2_PREFS || {};
+      if (m2p.useUciElo) {
+        sfSend('setoption name UCI_LimitStrength value true');
+        sfSend(`setoption name UCI_Elo value ${m2p.uciElo || 1500}`);
+      } else {
+        sfSend('setoption name UCI_LimitStrength value false');
+        sfSend(`setoption name Skill Level value ${cfg.skill}`);
+      }
       sfSend(`position fen ${fenAtStart}`);
       sfSend(`go depth ${cfg.depth} movetime ${cfg.movetime}`);
       return;
@@ -1078,7 +1121,8 @@
   function classifyDelta(deltaForMover) {
     if (deltaForMover >= 2.2) return { cls: 'brilliant', lbl: 'Brilliant', bang: '!!' };
     if (deltaForMover >= 1.1) return { cls: 'great', lbl: 'Great', bang: '!' };
-    if (deltaForMover > -0.6) return { cls: 'excellent', lbl: 'Excellent', bang: '' };
+    if (deltaForMover > -0.45) return { cls: 'excellent', lbl: 'Excellent', bang: '' };
+    if (deltaForMover > -0.95) return { cls: 'inaccuracy', lbl: 'Inaccuracy', bang: '?!' };
     if (deltaForMover > -2.0) return { cls: 'mistake', lbl: 'Mistake', bang: '?' };
     return { cls: 'blunder', lbl: 'Blunder', bang: '??' };
   }
@@ -1219,6 +1263,7 @@
     else if (item.cls === 'mistake') tip = `${item.num} ${item.san}? gave up momentum. Look for a safer developing or tactical move.`;
     else if (item.cls === 'blunder') tip = `${item.num} ${item.san}?? was a critical blunder dropping significant evaluation.`;
     document.getElementById('rv-coach').innerHTML = `<b>Coach:</b> ${tip}`;
+    if (window.onM2ReviewRendered) window.onM2ReviewRendered(item, rvMoves, rvIdx, bd);
 
     // Advantage Graph SVG
     const W = 310, H = 74, mid = H / 2;
@@ -1274,9 +1319,11 @@
     document.getElementById('pz-rush-best').textContent = S.stats.rushBest;
     document.getElementById('pz-failed-cnt').textContent = `${S.failedPuzzles.length} Pending`;
 
-    document.getElementById('pz-themes').innerHTML = window.CHESS_DATA.themes.map(th =>
-      `<button class="pill ${pzTheme === th ? 'act' : ''}" onclick="startThemePuzzles('${th}')">${th}</button>`
-    ).join('');
+    if (!window.M2_LICHESS_ACTIVE) {
+      document.getElementById('pz-themes').innerHTML = window.CHESS_DATA.themes.map(th =>
+        `<button class="pill ${pzTheme === th ? 'act' : ''}" onclick="startThemePuzzles('${th}')">${th}</button>`
+      ).join('');
+    }
   }
 
   function openPuzzleSolver(list, label, rush) {
@@ -1514,6 +1561,9 @@
     trTab = tab;
     document.querySelectorAll('#tr-seg .seg-btn').forEach(b => b.classList.remove('act'));
     el.classList.add('act');
+    const fgCtrl = document.getElementById('fg-controls');
+    if (fgCtrl) fgCtrl.style.display = tab === 'famous' ? 'flex' : 'none';
+    if (tab === 'famous' && window.renderFamousGames) { window.renderFamousGames(); return; }
     renderTournaments();
   };
   window.joinTournament = function (sec, inc) {
@@ -1584,6 +1634,7 @@
     document.getElementById('io-pgn').value = G.pgn() || '*';
     document.getElementById('io-imp').value = '';
     document.getElementById('io-msg').textContent = '';
+    if (window.renderSavedBuffer) window.renderSavedBuffer();
     openModal('m-pgn');
   };
   window.copyText = function (id) {
@@ -1765,5 +1816,50 @@
   renderHome();
   renderPuzzlesHub();
   renderExplorer();
+  window._FC = {
+    getState: () => S,
+    saveState,
+    getGame: () => G,
+    getView,
+    getBoardInfo: () => ({ flip, mode, bSec, iSec, pCol, over, curIs960, cur960Id }),
+    setTimeControl: (sec, inc) => { bSec = sec; iSec = inc; },
+    setReviewIdx: (i) => { rvIdx = i; renderReviewSnapshot(); },
+    getReviewState: () => ({ rvMoves, rvIdx }),
+    getCurrentTab: () => currentTab,
+    isSfReady: () => sfReady,
+    sfSend,
+    playTone,
+    fmtClk,
+    launchGame,
+    openGameReview,
+    renderHome,
+    renderBoard,
+    renderPuzzlesHub,
+    showToast,
+    setPgnAndOpen: (fenOrPgn) => {
+      const tmp = new Chess();
+      if (!fenOrPgn || (!tmp.load(fenOrPgn) && !tmp.load_pgn(fenOrPgn))) return false;
+      G = tmp; vPly = null; sel = null; leg = [];
+      const h = G.history({ verbose: true });
+      lmv = h.length ? h[h.length - 1] : null;
+      over = G.game_over();
+      clearPremoves();
+      saveGame();
+      closeModal('m-pgn');
+      goTab('board');
+      updClocks();
+      return true;
+    },
+    playFen: (fen) => {
+      const tmp = new Chess();
+      if (!tmp.load(fen)) return false;
+      mode = 'bot';
+      pColPref = tmp.turn();
+      launchGame(fen);
+      closeModal('m-pgn');
+      return true;
+    }
+  };
   sfInit();
+  if (window.initM2Features) window.initM2Features();
 })();

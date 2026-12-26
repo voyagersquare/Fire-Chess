@@ -8,6 +8,7 @@
   <script src="chess.min.js"></script>
   <script src="pieces.js"></script>
   <script src="data.js"></script>
+  <script src="i18n.js"></script>
 </head>
 <body>
   <div id="ghost"></div>
@@ -37,7 +38,7 @@
           <div class="card-head">
             <div class="card-title-row">
               <svg viewBox="0 0 24 24" fill="#34c76a"><path d="M12 2a3 3 0 0 0-2 5.24V9H8.5v2H10v3.1C8.2 15.2 7 17.3 7 20h10c0-2.7-1.2-4.8-3-5.9V11h1.5V9H14V7.24A3 3 0 0 0 12 2z"/></svg>
-              Play Chess
+              <span id="i18n-play-chess">Play Chess</span>
             </div>
           </div>
           <button class="btn-primary" onclick="quickStart(600,0)">
@@ -69,7 +70,7 @@
           <div class="card-head clickable" onclick="goTab('puzzles')">
             <div class="card-title-row">
               <svg viewBox="0 0 24 24" fill="#eab33e"><path d="M20.5 11H19V7c0-1.1-.9-2-2-2h-4V3.5a2.5 2.5 0 0 0-5 0V5H4c-1.1 0-2 .9-2 2v3.8h1.5a2.7 2.7 0 0 1 0 5.4H2V20c0 1.1.9 2 2 2h3.8v-1.5a2.7 2.7 0 0 1 5.4 0V22H17c1.1 0 2-.9 2-2v-4h1.5a2.5 2.5 0 0 0 0-5z"/></svg>
-              Daily Puzzle
+              <span id="i18n-daily-puzzle">Daily Puzzle</span>
             </div>
             <span class="chev">›</span>
           </div>
@@ -90,7 +91,7 @@
           <div class="card-head clickable" onclick="goTab('profile')">
             <div class="card-title-row">
               <svg viewBox="0 0 24 24" fill="#3aa0e8"><path d="M4 19h16v2H4zM6 10h3v7H6zm4.5-6h3v13h-3zM15 13h3v4h-3z"/></svg>
-              Recent Stats
+              <span id="i18n-recent-stats">Recent Stats</span>
             </div>
             <span class="chev">›</span>
           </div>
@@ -109,7 +110,7 @@
           <div class="card-head clickable" onclick="openTournaments()">
             <div class="card-title-row">
               <svg viewBox="0 0 24 24" fill="#eab33e"><path d="M19 5h-2V3H7v2H5a2 2 0 0 0-2 2v1c0 2.55 1.92 4.63 4.39 4.94A5.01 5.01 0 0 0 11 15.9V19H7v2h10v-2h-4v-3.1a5.01 5.01 0 0 0 3.61-2.96C19.08 12.63 21 10.55 21 8V7a2 2 0 0 0-2-2z"/></svg>
-              Live Tournaments
+              <span id="i18n-tournaments">Live Tournaments</span>
             </div>
             <span class="chev">›</span>
           </div>
@@ -181,6 +182,25 @@
           </div>
         </div>
 
+        <!-- Custom Time Control -->
+        <div class="card" id="lobby-custom-tc" style="padding:10px 14px">
+          <div class="row-between" style="margin-bottom:6px">
+            <span class="small" style="font-weight:700">Custom Time</span>
+            <span class="small muted">min + sec inc</span>
+          </div>
+          <div class="grid-2" style="gap:8px">
+            <div class="row-between" style="gap:6px">
+              <input id="cust-min" type="number" min="0" max="180" value="10" class="search-inp" style="padding:6px 8px" />
+              <span class="small muted">m</span>
+            </div>
+            <div class="row-between" style="gap:6px">
+              <input id="cust-inc" type="number" min="0" max="120" value="0" class="search-inp" style="padding:6px 8px" />
+              <span class="small muted">s</span>
+              <button class="btn-secondary" style="padding:6px 10px" onclick="applyCustomTC()">Set</button>
+            </div>
+          </div>
+        </div>
+
         <!-- Variant -->
         <div class="field-box">
           <div class="field-label">Variant</div>
@@ -197,6 +217,14 @@
           <button class="seg-btn act-dark" onclick="setColor('w',this)">♔ White</button>
           <button class="seg-btn" onclick="setColor('r',this)">⚄ Random</button>
           <button class="seg-btn" onclick="setColor('b',this)">♚ Black</button>
+        </div>
+
+        <!-- Face-to-Face Rotation (for Pass & Play) -->
+        <div class="card" id="lobby-f2f-card" style="display:none;padding:10px 14px">
+          <div class="toggle-row" style="padding:2px 0;border:none">
+            <div><strong>Face-to-Face Mode</strong><small>Rotate Black pieces 180° for tabletop play</small></div>
+            <label class="switch"><input type="checkbox" id="lobby-f2f" onchange="setFaceToFace(this.checked)" /><span class="slider"></span></label>
+          </div>
         </div>
 
         <!-- Rated Toggle -->
@@ -256,6 +284,12 @@
           </div>
           <div class="board-wrap" id="chessboard"></div>
         </div>
+        <div class="wdl-strip" id="wdl-strip">
+          <div class="wdl-w" id="wdl-w" style="width:40%">40%</div>
+          <div class="wdl-d" id="wdl-d" style="width:30%">30%</div>
+          <div class="wdl-b" id="wdl-b" style="width:30%">30%</div>
+        </div>
+        <div class="mpv-strip" id="mpv-strip"></div>
 
         <!-- Player Strip -->
         <div class="player-strip">
@@ -350,7 +384,10 @@
           <div class="small muted" style="font-weight:800;letter-spacing:.04em;margin-bottom:7px">VIRTUAL COACH TIP</div>
           <div class="coach-box">
             <div class="avatar coach">AI</div>
-            <div id="rv-coach"><b>Coach:</b> Tap any move chip above to inspect the position, material balance, and key turning points.</div>
+            <div style="flex:1">
+              <div id="rv-coach"><b>Coach:</b> Tap any move chip above to inspect the position, material balance, and key turning points.</div>
+              <div id="rv-motives"></div>
+            </div>
           </div>
         </div>
 
@@ -359,10 +396,11 @@
           <div id="rv-chart"></div>
         </div>
 
-        <div class="review-footer">
-          <button class="btn-secondary" onclick="reviewMistakes()">Retry Mistakes</button>
-          <button class="btn-secondary" onclick="jumpKeyMoment()">Key Moments</button>
-          <button class="btn-primary sm" onclick="launchGame()">Next Game</button>
+        <div style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:6px">
+          <button class="btn-secondary" id="rv-auto-btn" style="padding:8px 4px;font-size:11px" onclick="toggleReviewAuto()">▶ Auto</button>
+          <button class="btn-secondary" id="i18n-rv-retry" style="padding:8px 4px;font-size:11px" onclick="reviewMistakes()">Mistakes</button>
+          <button class="btn-secondary" id="i18n-rv-key" style="padding:8px 4px;font-size:11px" onclick="jumpKeyMoment()">Key</button>
+          <button class="btn-primary sm" id="i18n-rv-next" style="padding:8px 4px;font-size:11px" onclick="launchGame()">Next</button>
         </div>
       </div>
     </section>
@@ -417,6 +455,19 @@
         </div>
 
         <div class="card" style="padding:12px 14px">
+          <div class="row-between" style="margin-bottom:8px">
+            <div>
+              <div style="font-size:13.5px;font-weight:700" id="i18n-vision-title">Board Vision</div>
+              <div class="small muted">Coordinate speed trainer • Best: <b id="vision-best-lbl">0 / 0</b></div>
+            </div>
+            <div style="display:flex;gap:6px">
+              <button class="btn-secondary" style="padding:6px 10px" onclick="openBoardVision(30)">30s</button>
+              <button class="btn-primary sm" style="width:auto;padding:6px 10px" onclick="openBoardVision(60)">60s</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card" style="padding:12px 14px">
           <div class="retry-row" onclick="startRetryFailed()">
             <div class="row-between" style="gap:10px">
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--mut)" stroke-width="2"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
@@ -458,6 +509,22 @@
           <button class="btn-primary sm" onclick="nextPuzzle()">Next Puzzle →</button>
         </div>
       </div>
+
+      <!-- Board Vision Trainer view -->
+      <div id="pz-vision" class="scr-scroll" style="display:none;gap:10px">
+        <div class="row-between">
+          <button class="btn-secondary" style="padding:6px 10px" onclick="closeBoardVision()">← Hub</button>
+          <div class="small" style="font-weight:700" id="vis-stats">Hits: 0 (100%)</div>
+          <div class="gold-pill" id="vis-timer">00:30</div>
+        </div>
+        <div class="card" style="padding:8px">
+          <div class="small muted center-text">Tap this square</div>
+          <div class="vision-target" id="vis-target">e4</div>
+        </div>
+        <div class="board-container" style="padding:0">
+          <div class="board-wrap" id="vis-board"></div>
+        </div>
+      </div>
     </section>
 
     <!-- ==================== 6. LEARN & OPENING EXPLORER ==================== -->
@@ -489,8 +556,10 @@
 
         <div class="card">
           <div class="card-head" style="margin-bottom:6px">
-            <div class="card-title-row normal-case">Opening Explorer</div>
+            <div class="card-title-row normal-case">Opening Explorer <span class="muted small" id="eco-count-lbl"></span></div>
           </div>
+          <input id="eco-search" class="search-inp" style="margin-bottom:8px" placeholder="Search 3,865 ECO openings (e.g. Sicilian, B90, London)..." oninput="filterEcoOpenings(this.value)" />
+          <div id="eco-results" style="display:none;margin-bottom:8px;max-height:190px;overflow-y:auto"></div>
           <div class="op-head">
             <div>Move</div>
             <div>Games</div>
@@ -535,7 +604,12 @@
         <div class="seg" id="tr-seg">
           <button class="seg-btn act" onclick="switchTrTab('arena',this)">Arena</button>
           <button class="seg-btn" onclick="switchTrTab('swiss',this)">Swiss</button>
-          <button class="seg-btn" onclick="switchTrTab('tv',this)">ChessTV (Live)</button>
+          <button class="seg-btn" onclick="switchTrTab('tv',this)">TV</button>
+          <button class="seg-btn" id="i18n-famous-tab" onclick="switchTrTab('famous',this)">Famous</button>
+        </div>
+        <div id="fg-controls" style="display:none;flex-direction:column;gap:8px">
+          <input id="fg-search" class="search-inp" placeholder="Search 717 famous games (player, event, ECO)..." oninput="renderFamousGames()" />
+          <div class="pill-row nowrap" id="fg-cols"></div>
         </div>
         <div class="card" id="tr-list" style="padding:4px 14px"></div>
       </div>
@@ -629,6 +703,16 @@
               <span>Midnight</span>
             </div>
           </div>
+          <div class="grid-2" style="margin-top:8px" id="set-themes-extra">
+            <div class="theme-card" data-t="ocean" onclick="setTheme('ocean')" style="display:flex;align-items:center;gap:8px;padding:6px 8px">
+              <div class="swatch" style="width:28px;height:28px;margin:0"><div style="background:#dee3e6"></div><div style="background:#5d8aa8"></div><div style="background:#5d8aa8"></div><div style="background:#dee3e6"></div></div>
+              <span>Ocean Blue</span>
+            </div>
+            <div class="theme-card" data-t="contrast" onclick="setTheme('contrast')" style="display:flex;align-items:center;gap:8px;padding:6px 8px">
+              <div class="swatch" style="width:28px;height:28px;margin:0"><div style="background:#fff59d"></div><div style="background:#1a1a1a"></div><div style="background:#1a1a1a"></div><div style="background:#fff59d"></div></div>
+              <span>High Contrast</span>
+            </div>
+          </div>
         </div>
 
         <div class="card">
@@ -658,6 +742,34 @@
             <div><strong>Show Legal Move Dots</strong><small>Highlight available target squares</small></div>
             <label class="switch"><input type="checkbox" id="opt-dt" onchange="savePrefs()" /><span class="slider"></span></label>
           </div>
+          <div class="toggle-row">
+            <div><strong>Show Coordinates</strong><small>Display a–h and 1–8 board labels</small></div>
+            <label class="switch"><input type="checkbox" id="opt-coords" checked onchange="saveM2Prefs()" /><span class="slider"></span></label>
+          </div>
+          <div class="toggle-row">
+            <div><strong>Haptics (Vibration)</strong><small>Tactile feedback on moves &amp; captures</small></div>
+            <label class="switch"><input type="checkbox" id="opt-hap" checked onchange="saveM2Prefs()" /><span class="slider"></span></label>
+          </div>
+          <div class="toggle-row">
+            <div><strong>Voice Move Announcer (TTS)</strong><small>Read played moves aloud</small></div>
+            <label class="switch"><input type="checkbox" id="opt-tts" onchange="saveM2Prefs()" /><span class="slider"></span></label>
+          </div>
+          <div class="toggle-row">
+            <div><strong>Coach Hints &amp; Best Arrow</strong><small>Draw green arrow for best move</small></div>
+            <label class="switch"><input type="checkbox" id="opt-arrows" checked onchange="saveM2Prefs()" /><span class="slider"></span></label>
+          </div>
+          <div class="toggle-row">
+            <div><strong>MultiPV (Top 3 Lines) &amp; WDL</strong><small>Show engine variations and W/D/L %</small></div>
+            <label class="switch"><input type="checkbox" id="opt-mpv" onchange="saveM2Prefs()" /><span class="slider"></span></label>
+          </div>
+          <div class="toggle-row">
+            <div><strong>Accessibility Mode</strong><small>Larger text &amp; pieces for clarity</small></div>
+            <label class="switch"><input type="checkbox" id="opt-a11y" onchange="saveM2Prefs()" /><span class="slider"></span></label>
+          </div>
+          <div class="toggle-row">
+            <div><strong>Language (12)</strong><small>Interface localization</small></div>
+            <select id="opt-lang" class="field-select" style="width:auto;max-width:150px" onchange="setLanguage(this.value)"></select>
+          </div>
         </div>
 
         <div class="card range-wrap">
@@ -666,6 +778,21 @@
             <span class="small" style="font-weight:700" id="opt-lvl-lbl">Local AI Level 2 (1200 Elo)</span>
           </div>
           <input type="range" min="1" max="5" step="1" id="opt-lvl" oninput="onStrengthSlide(this.value)" />
+          <div class="grid-2" style="margin-top:10px;gap:10px">
+            <div>
+              <div class="small muted" id="opt-thr-lbl">CPU Threads: 2</div>
+              <input type="range" min="1" max="4" step="1" id="opt-thr" value="2" oninput="onEngineTuneSlide()" />
+            </div>
+            <div>
+              <div class="small muted" id="opt-hash-lbl">Hash: 32 MB</div>
+              <input type="range" min="16" max="128" step="16" id="opt-hash" value="32" oninput="onEngineTuneSlide()" />
+            </div>
+          </div>
+          <div class="toggle-row" style="padding:8px 0 0;margin-top:6px;border-top:1px solid var(--brd);border-bottom:none">
+            <div><strong>UCI Elo Limiter</strong><small id="opt-uci-elo-lbl">1500 Elo (optional)</small></div>
+            <label class="switch"><input type="checkbox" id="opt-use-elo" onchange="onEngineTuneSlide()" /><span class="slider"></span></label>
+          </div>
+          <input type="range" min="1320" max="3190" step="20" id="opt-uci-elo" value="1500" oninput="onEngineTuneSlide()" />
         </div>
 
         <div class="grid-2">
@@ -757,7 +884,25 @@
         <span class="small muted">Import FEN or PGN</span>
         <textarea id="io-imp" class="io-box" rows="2" placeholder="Paste FEN or PGN here..."></textarea>
         <div id="io-msg" class="small" style="color:var(--acc);min-height:14px"></div>
-        <button class="btn-primary sm" onclick="importPF()">Load Position</button>
+        <div class="grid-2">
+          <button class="btn-primary sm" onclick="importPF()">Load Position</button>
+          <button class="btn-secondary" onclick="shareCurrentPgn()">Share PGN</button>
+        </div>
+        <div style="border-top:1px solid var(--brd);padding-top:10px;margin-top:4px">
+          <div class="row-between" style="margin-bottom:6px">
+            <strong class="small" id="i18n-buffer-title">Saved Buffer</strong>
+            <div style="display:flex;gap:4px">
+              <button class="pill" style="padding:3px 8px;font-size:10.5px" onclick="saveToBuffer('fen')">+ FEN</button>
+              <button class="pill" style="padding:3px 8px;font-size:10.5px" onclick="saveToBuffer('pgn')">+ PGN</button>
+            </div>
+          </div>
+          <div class="seg" style="margin-bottom:8px" id="buf-filter-seg">
+            <button class="seg-btn act" style="padding:5px;font-size:11px" onclick="setBufFilter('all',this)">All</button>
+            <button class="seg-btn" style="padding:5px;font-size:11px" onclick="setBufFilter('fen',this)">FEN</button>
+            <button class="seg-btn" style="padding:5px;font-size:11px" onclick="setBufFilter('pgn',this)">PGN</button>
+          </div>
+          <div id="buf-list" style="display:flex;flex-direction:column;gap:6px;max-height:170px;overflow-y:auto"></div>
+        </div>
       </div>
     </div>
 
@@ -792,5 +937,6 @@
   </div>
 
   <script src="app.js"></script>
+  <script src="m2_core.js"></script>
 </body>
 </html>
